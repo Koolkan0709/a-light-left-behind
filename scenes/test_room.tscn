@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://00aop4dxpxbx"]
+
+[ext_resource type="PackedScene" uid="uid://ca3c2qq0gj2oh" path="res://scenes/player.tscn" id="1_im37l"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_p0vlq"]
+size = Vector2(100, 32)
+
+[node name="TestRoom" type="Node2D" unique_id=846475254]
+
+[node name="Floor" type="StaticBody2D" parent="." unique_id=242620004]
+position = Vector2(-124, -5)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=971933383]
+shape = SubResource("RectangleShape2D_p0vlq")
+
+[node name="ColorRect" type="ColorRect" parent="Floor" unique_id=1893415008]
+offset_left = -50.0
+offset_top = -16.0
+offset_right = 50.0
+offset_bottom = 16.0
+color = Color(0.328125, 0.1803369, 0, 1)
+
+[node name="Floor2" type="StaticBody2D" parent="." unique_id=574859380]
+position = Vector2(0, 36)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor2" unique_id=370511599]
+position = Vector2(4, 27)
+shape = SubResource("RectangleShape2D_p0vlq")
+
+[node name="ColorRect" type="ColorRect" parent="Floor2" unique_id=596600948]
+offset_left = -47.0
+offset_top = 11.0
+offset_right = 53.0
+offset_bottom = 43.0
+color = Color(0.328125, 0.1803369, 0, 1)
+
+[node name="Floor3" type="StaticBody2D" parent="." unique_id=1580447655]
+position = Vector2(186, 37)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor3" unique_id=14807812]
+shape = SubResource("RectangleShape2D_p0vlq")
+
+[node name="ColorRect" type="ColorRect" parent="Floor3" unique_id=1895802781]
+offset_left = -50.0
+offset_top = -16.0
+offset_right = 50.0
+offset_bottom = 16.0
+color = Color(0.328125, 0.1803369, 0, 1)
+
+[node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_im37l")]
