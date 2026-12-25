@@ -20,13 +20,13 @@ A lone human journeys across a mythical world toward a sealed, decaying castle�
 
 ## Controls
 
-All core and unlockable actions are mapped in **Project Settings → Input Map** (`Double Jump` shares the `jump` action):
+All core and unlockable actions are mapped in **Project Settings → Input Map** :
 
 | Action | Key / Mouse Binding | Availability |
 | --- | --- | --- |
 | Move Left | `A` / `Left Arrow` | Start |
 | Move Right | `D` / `Right Arrow` | Start |
-| Jump / Double Jump | `Space` *(optional: `W` / `Up Arrow`)* | Jump at start; Double Jump unlockable |
+| Jump  | `Space` *(optional: `W` / `Up Arrow`)* |
 | Crouch | `S` / `Down Arrow` | Start |
 | Light Attack | `J` / `Left Mouse Button` | Start |
 | Heavy Attack | `K` / `Right Mouse Button` | Start |

@@ -19,5 +19,16 @@ offset_right = 24.0
 offset_bottom = 41.0
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=556580649]
+process_callback = 0
+limit_left = 0
+limit_top = -1200
+limit_right = 5760
+limit_bottom = 200
+position_smoothing_enabled = true
+position_smoothing_speed = 6.0
+drag_horizontal_enabled = true
+drag_vertical_enabled = true
+drag_left_margin = 0.12
+drag_right_margin = 0.12
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1792605922]
