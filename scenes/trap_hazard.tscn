@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://b4gfpugdx1wke"]
+
+[ext_resource type="Script" uid="uid://wotikha0pd55" path="res://scripts/trap_hazard.gd" id="1_sqqy7"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fdbsq"]
+size = Vector2(192, 36)
+
+[node name="TrapHazard" type="Area2D" unique_id=112236548]
+script = ExtResource("1_sqqy7")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=2033806855]
+offset_left = -96.0
+offset_top = -18.0
+offset_right = 96.0
+offset_bottom = 18.0
+color = Color(0.9973958, 0.2441542, 0.32867962, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=963646069]
+shape = SubResource("RectangleShape2D_fdbsq")
