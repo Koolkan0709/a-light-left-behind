@@ -26,7 +26,7 @@ All core and unlockable actions are mapped in **Project Settings → Input Map**
 | --- | --- | --- |
 | Move Left | `A` / `Left Arrow` | Start |
 | Move Right | `D` / `Right Arrow` | Start |
-| Jump  | `Space` *(optional: `W` / `Up Arrow`)* |
+| Jump  | `Space` *(optional: `W` / `Up Arrow`)* | Start
 | Crouch | `S` / `Down Arrow` | Start |
 | Light Attack | `J` / `Left Mouse Button` | Start |
 | Heavy Attack | `K` / `Right Mouse Button` | Start |
