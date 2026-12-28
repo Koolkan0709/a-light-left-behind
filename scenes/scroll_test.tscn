@@ -1,8 +1,10 @@
 [gd_scene format=4 uid="uid://dhnpjm8ng5pe1"]
 
+[ext_resource type="Script" uid="uid://dfqbpr4dtdbgb" path="res://scripts/room_setup.gd" id="1_4hgwy"]
 [ext_resource type="PackedScene" uid="uid://ca3c2qq0gj2oh" path="res://scenes/player.tscn" id="1_n2gp7"]
 [ext_resource type="TileSet" uid="uid://dadqhjtn5aem6" path="res://assets/greybox_tileset.tres" id="2_whpvr"]
 [ext_resource type="PackedScene" uid="uid://b4gfpugdx1wke" path="res://scenes/trap_hazard.tscn" id="3_uehbv"]
+[ext_resource type="PackedScene" uid="uid://53dtjbuv4j6b" path="res://scenes/doorway.tscn" id="5_ieuhi"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_n2gp7"]
 size = Vector2(5760, 200)
@@ -14,6 +16,7 @@ size = Vector2(96, 1600)
 size = Vector2(96, 1600)
 
 [node name="TestRoom" type="Node2D" unique_id=846475254]
+script = ExtResource("1_4hgwy")
 
 [node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_n2gp7")]
 position = Vector2(300, -100)
@@ -67,3 +70,11 @@ position = Vector2(546, -102)
 [node name="TrapHazard" parent="." unique_id=1825861494 node_paths=PackedStringArray("respawn_marker") instance=ExtResource("3_uehbv")]
 position = Vector2(741, -12)
 respawn_marker = NodePath("../SafeRespawn")
+
+[node name="Doorway" parent="." unique_id=1767914581 instance=ExtResource("5_ieuhi")]
+position = Vector2(5650, -70)
+target_scene = "uid://xsik3baw2tkg"
+target_spawn_id = "FromApproach"
+
+[node name="FromCastle" type="Marker2D" parent="." unique_id=729640223]
+position = Vector2(5570, -50)

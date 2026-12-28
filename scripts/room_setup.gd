@@ -1,0 +1,51 @@
+extends Node2D
+
+@export_group("Camera Limits (World Pixels)")
+@export var auto_limits_from_tilemap := false
+@export var use_tilemap_top_limit := false
+@export var limit_left := 0
+@export var limit_top := -1200
+@export var limit_right := 5760
+@export var limit_bottom := 200
+
+func _ready() -> void:
+	var player := get_node_or_null("Player") as CharacterBody2D
+	if player == null:
+		return
+
+	var spawn_id := SceneTransition.next_spawn_id
+	SceneTransition.next_spawn_id = ""
+	if not spawn_id.is_empty():
+		var marker := find_child(spawn_id, true, false) as Marker2D
+		if marker != null:
+			player.global_position = marker.global_position
+			player.velocity = Vector2.ZERO
+
+	var cam := player.get_node_or_null("Camera2D") as Camera2D
+	if cam == null:
+		return
+
+	var final_left := limit_left
+	var final_top := limit_top
+	var final_right := limit_right
+	var final_bottom := limit_bottom
+
+	if auto_limits_from_tilemap:
+		var tile_map := get_node_or_null("WorldCollision") as TileMapLayer
+		if tile_map != null and tile_map.tile_set != null:
+			var used := tile_map.get_used_rect()
+			if used.has_area():
+				var tile_size := tile_map.tile_set.tile_size
+				var top_left := tile_map.to_global(Vector2(used.position * tile_size))
+				var bottom_right := tile_map.to_global(Vector2(used.end * tile_size))
+				final_left = int(round(top_left.x))
+				final_right = int(round(bottom_right.x))
+				final_bottom = int(round(bottom_right.y))
+				if use_tilemap_top_limit:
+					final_top = int(round(top_left.y))
+
+	cam.limit_left = final_left
+	cam.limit_top = final_top
+	cam.limit_right = final_right
+	cam.limit_bottom = final_bottom
+	cam.reset_smoothing()

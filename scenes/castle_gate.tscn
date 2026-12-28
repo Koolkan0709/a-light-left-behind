@@ -1,0 +1,74 @@
+[gd_scene format=3 uid="uid://xsik3baw2tkg"]
+
+[ext_resource type="PackedScene" uid="uid://ca3c2qq0gj2oh" path="res://scenes/player.tscn" id="1_4helo"]
+[ext_resource type="Script" uid="uid://dfqbpr4dtdbgb" path="res://scripts/room_setup.gd" id="1_8sei1"]
+[ext_resource type="TileSet" uid="uid://dadqhjtn5aem6" path="res://assets/greybox_tileset.tres" id="2_8sei1"]
+[ext_resource type="PackedScene" uid="uid://53dtjbuv4j6b" path="res://scenes/doorway.tscn" id="4_ep07o"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_n2gp7"]
+size = Vector2(5760, 200)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_whpvr"]
+size = Vector2(96, 1600)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_uehbv"]
+size = Vector2(96, 1600)
+
+[node name="TestRoom" type="Node2D" unique_id=846475254]
+script = ExtResource("1_8sei1")
+
+[node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_4helo")]
+position = Vector2(300, -100)
+
+[node name="floor" type="StaticBody2D" parent="." unique_id=527250498]
+modulate = Color(0.3203125, 0.20148385, 0.035214715, 1)
+position = Vector2(2880, 100)
+
+[node name="ColorRect" type="ColorRect" parent="floor" unique_id=537754323]
+offset_left = -2880.0
+offset_top = -100.0
+offset_right = 2880.0
+offset_bottom = 100.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="floor" unique_id=1284026466]
+shape = SubResource("RectangleShape2D_n2gp7")
+
+[node name="left_wall" type="StaticBody2D" parent="." unique_id=314816329]
+position = Vector2(-48, -600)
+
+[node name="ColorRect" type="ColorRect" parent="left_wall" unique_id=2049216436]
+offset_left = -48.0
+offset_top = -800.0
+offset_right = 48.0
+offset_bottom = 800.0
+color = Color(0.8406856, 0.20610923, 1, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="left_wall" unique_id=539932179]
+shape = SubResource("RectangleShape2D_whpvr")
+
+[node name="right_wall" type="StaticBody2D" parent="." unique_id=385888586]
+position = Vector2(5808, -600)
+
+[node name="ColorRect" type="ColorRect" parent="right_wall" unique_id=239676847]
+offset_left = -48.0
+offset_top = -800.0
+offset_right = 48.0
+offset_bottom = 800.0
+color = Color(1, 0.41125095, 0.42617357, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="right_wall" unique_id=1045195809]
+shape = SubResource("RectangleShape2D_uehbv")
+
+[node name="WorldCollision" type="TileMapLayer" parent="." unique_id=1168481844]
+tile_set = ExtResource("2_8sei1")
+
+[node name="SafeRespawn" type="Marker2D" parent="." unique_id=1128899630]
+position = Vector2(546, -102)
+
+[node name="Doorway" parent="." unique_id=1767914581 instance=ExtResource("4_ep07o")]
+position = Vector2(100, -70)
+target_scene = "uid://dhnpjm8ng5pe1"
+target_spawn_id = "FromCastle"
+
+[node name="FromApproach" type="Marker2D" parent="." unique_id=1580798512]
+position = Vector2(200, -50)
