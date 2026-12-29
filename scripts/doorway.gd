@@ -11,6 +11,14 @@ func _ready() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if _triggered or target_scene.is_empty() or not body.is_in_group("player"):
 		return
+	if SceneTransition.is_busy():
+		return
+	if body.has_method("is_alive") and not body.call("is_alive"):
+		return
 	_triggered = true
-	SceneTransition.next_spawn_id = target_spawn_id
-	get_tree().change_scene_to_file.call_deferred(target_scene)
+	_travel(body)
+
+func _travel(body: Node2D) -> void:
+	var ok: bool = await SceneTransition.travel_to(target_scene, target_spawn_id, body)
+	if not ok and is_inside_tree():
+		_triggered = false

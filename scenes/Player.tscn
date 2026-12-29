@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://ca3c2qq0gj2oh"]
 
 [ext_resource type="Script" uid="uid://dukcky0p6axts" path="res://scripts/player.gd" id="1_3vyb7"]
+[ext_resource type="Script" path="res://scripts/character_visual.gd" id="2_visual"]
+[ext_resource type="Script" path="res://scripts/camera_feedback.gd" id="3_camera"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="4_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_y32ns"]
 resource_local_to_scene = true
@@ -10,12 +13,17 @@ size = Vector2(48, 84)
 size = Vector2(60, 42)
 
 [node name="Player" type="CharacterBody2D" unique_id=2029841875 groups=["player"]]
+collision_layer = 2
+collision_mask = 1
 script = ExtResource("1_3vyb7")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1522725977]
 shape = SubResource("RectangleShape2D_y32ns")
 
-[node name="ColorRect" type="ColorRect" parent="." unique_id=186895644]
+[node name="Visual" type="Node2D" parent="." unique_id=186895645]
+script = ExtResource("2_visual")
+
+[node name="ColorRect" type="ColorRect" parent="Visual" unique_id=186895644]
 offset_left = -24.0
 offset_top = -43.0
 offset_right = 24.0
@@ -33,6 +41,7 @@ drag_horizontal_enabled = true
 drag_vertical_enabled = true
 drag_left_margin = 0.12
 drag_right_margin = 0.12
+script = ExtResource("3_camera")
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1792605922]
 
@@ -46,9 +55,13 @@ collision_mask = 4
 position = Vector2(54, 0)
 shape = SubResource("RectangleShape2D_3vyb7")
 
-[node name="ColorRect" type="ColorRect" parent="AttackPivot/Hitbox" unique_id=924362411]
+[node name="Visual" type="Node2D" parent="AttackPivot/Hitbox" unique_id=924362412]
+
+[node name="ColorRect" type="ColorRect" parent="AttackPivot/Hitbox/Visual" unique_id=924362411]
 offset_left = 24.0
 offset_top = -21.0
 offset_right = 84.0
 offset_bottom = 21.0
 color = Color(0.9631122, 1, 0.16139364, 1)
+
+[node name="HUD" parent="." unique_id=186895646 instance=ExtResource("4_hud")]

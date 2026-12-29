@@ -1,21 +1,37 @@
 extends Area2D
 
+## Hazard trigger. Default mode damages + knocks the player away.
+## DAMAGE_TELEPORT adds a brief fade and moves the player to respawn_marker
+## (for void-like hazards); respawn_marker stays optional.
+
+enum Mode { DAMAGE_KNOCKBACK, DAMAGE_TELEPORT }
+
+@export var mode: Mode = Mode.DAMAGE_KNOCKBACK
+@export var damage := 2
+@export var knockback := 520.0
+@export var knockback_lift := -420.0
 @export var respawn_marker: Marker2D
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 func _on_body_entered(body: Node2D) -> void:
-	if not body.is_in_group("player") or respawn_marker == null:
+	if not body.is_in_group("player"):
 		return
-	_respawn_player.call_deferred(body)
+	_trigger.call_deferred(body)
 
-func _respawn_player(body: Node2D) -> void:
-	if not is_instance_valid(body):
+func _trigger(body: Node2D) -> void:
+	if not is_instance_valid(body) or SceneTransition.is_busy():
 		return
-	body.global_position = respawn_marker.global_position
-	if body is CharacterBody2D:
-		body.velocity = Vector2.ZERO
-	var cam := body.get_node_or_null("Camera2D") as Camera2D
-	if cam != null:
-		cam.reset_smoothing()
+	if body.has_method("is_alive") and not body.call("is_alive"):
+		return
+	var dx := body.global_position.x - global_position.x
+	var dir := signf(dx)
+	if is_zero_approx(dir):
+		var facing: float = body.call("get_facing") if body.has_method("get_facing") else 1.0
+		dir = -facing if not is_zero_approx(facing) else 1.0
+	body.call("take_damage", damage, Vector2(dir * knockback, knockback_lift))
+	if mode == Mode.DAMAGE_TELEPORT and respawn_marker != null:
+		var alive: bool = body.call("is_alive") if body.has_method("is_alive") else true
+		if alive:
+			SceneTransition.teleport_player(body, respawn_marker.global_position)

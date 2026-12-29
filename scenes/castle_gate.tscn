@@ -5,6 +5,7 @@
 [ext_resource type="TileSet" uid="uid://dadqhjtn5aem6" path="res://assets/greybox_tileset.tres" id="2_8sei1"]
 [ext_resource type="PackedScene" uid="uid://53dtjbuv4j6b" path="res://scenes/doorway.tscn" id="4_ep07o"]
 [ext_resource type="PackedScene" uid="uid://dcrlcb78f6r60" path="res://scenes/dummy_enemy.tscn" id="5_ep07o"]
+[ext_resource type="PackedScene" path="res://scenes/patrol_enemy.tscn" id="6_patrol"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_n2gp7"]
 size = Vector2(5760, 200)
@@ -76,9 +77,16 @@ position = Vector2(176, -51)
 
 [node name="DummyEnemy" parent="." unique_id=1778366689 instance=ExtResource("5_ep07o")]
 position = Vector2(824, -42)
+contact_damage = 0
 
 [node name="DummyEnemy2" parent="." unique_id=395219992 instance=ExtResource("5_ep07o")]
 position = Vector2(1197, -42)
+contact_damage = 1
 
 [node name="DummyEnemy3" parent="." unique_id=1932297756 instance=ExtResource("5_ep07o")]
 position = Vector2(1611, -42)
+contact_damage = 0
+
+[node name="PatrolEnemy" parent="." instance=ExtResource("6_patrol")]
+position = Vector2(2300, -42)
+patrol_radius = 320.0

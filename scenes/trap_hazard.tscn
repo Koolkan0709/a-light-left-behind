@@ -6,6 +6,8 @@
 size = Vector2(192, 36)
 
 [node name="TrapHazard" type="Area2D" unique_id=112236548]
+collision_layer = 0
+collision_mask = 2
 script = ExtResource("1_sqqy7")
 
 [node name="ColorRect" type="ColorRect" parent="." unique_id=2033806855]

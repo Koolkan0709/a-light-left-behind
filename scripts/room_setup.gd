@@ -15,11 +15,17 @@ func _ready() -> void:
 
 	var spawn_id := SceneTransition.next_spawn_id
 	SceneTransition.next_spawn_id = ""
+	var marker: Marker2D = null
 	if not spawn_id.is_empty():
-		var marker := find_child(spawn_id, true, false) as Marker2D
-		if marker != null:
-			player.global_position = marker.global_position
-			player.velocity = Vector2.ZERO
+		marker = find_child(spawn_id, true, false) as Marker2D
+	if marker == null:
+		marker = find_child("SafeRespawn", true, false) as Marker2D
+		spawn_id = "SafeRespawn" if marker != null else ""
+	if marker != null:
+		player.global_position = marker.global_position
+		player.velocity = Vector2.ZERO
+	# Remember the room-entry point (or SafeRespawn fallback) for death respawns.
+	SceneTransition.entry_spawn_id = spawn_id
 
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	if cam == null:
@@ -48,4 +54,6 @@ func _ready() -> void:
 	cam.limit_top = final_top
 	cam.limit_right = final_right
 	cam.limit_bottom = final_bottom
+	if cam.has_method("reset_shake"):
+		cam.call("reset_shake")
 	cam.reset_smoothing()

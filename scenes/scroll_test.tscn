@@ -5,6 +5,7 @@
 [ext_resource type="TileSet" uid="uid://dadqhjtn5aem6" path="res://assets/greybox_tileset.tres" id="2_whpvr"]
 [ext_resource type="PackedScene" uid="uid://b4gfpugdx1wke" path="res://scenes/trap_hazard.tscn" id="3_uehbv"]
 [ext_resource type="PackedScene" uid="uid://53dtjbuv4j6b" path="res://scenes/doorway.tscn" id="5_ieuhi"]
+[ext_resource type="PackedScene" path="res://scenes/patrol_enemy.tscn" id="6_patrol"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_n2gp7"]
 size = Vector2(5760, 200)
@@ -78,3 +79,12 @@ target_spawn_id = "FromApproach"
 
 [node name="FromCastle" type="Marker2D" parent="." unique_id=729640223]
 position = Vector2(5570, -50)
+
+[node name="PatrolEnemy" parent="." instance=ExtResource("6_patrol")]
+position = Vector2(3900, -42)
+patrol_radius = 320.0
+
+[node name="PatrolEnemy2" parent="." instance=ExtResource("6_patrol")]
+position = Vector2(1272, -282)
+patrol_radius = 200.0
+start_facing = -1.0
