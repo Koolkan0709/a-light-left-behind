@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://dcrlcb78f6r60"]
+
+[ext_resource type="Script" uid="uid://bnf438edebkr0" path="res://scripts/dummy_enemy.gd" id="1_wpb4l"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8e6ga"]
+resource_local_to_scene = true
+size = Vector2(48, 84)
+
+[node name="DummyEnemy" type="CharacterBody2D" unique_id=1778366689]
+collision_layer = 4
+script = ExtResource("1_wpb4l")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1619430434]
+offset_left = -24.0
+offset_top = -42.0
+offset_right = 24.0
+offset_bottom = 42.0
+color = Color(0.8958333, 0.41444138, 0.44118965, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=122630931]
+shape = SubResource("RectangleShape2D_8e6ga")

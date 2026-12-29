@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dfqbpr4dtdbgb" path="res://scripts/room_setup.gd" id="1_8sei1"]
 [ext_resource type="TileSet" uid="uid://dadqhjtn5aem6" path="res://assets/greybox_tileset.tres" id="2_8sei1"]
 [ext_resource type="PackedScene" uid="uid://53dtjbuv4j6b" path="res://scenes/doorway.tscn" id="4_ep07o"]
+[ext_resource type="PackedScene" uid="uid://dcrlcb78f6r60" path="res://scenes/dummy_enemy.tscn" id="5_ep07o"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_n2gp7"]
 size = Vector2(5760, 200)
@@ -18,7 +19,7 @@ size = Vector2(96, 1600)
 script = ExtResource("1_8sei1")
 
 [node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_4helo")]
-position = Vector2(300, -100)
+position = Vector2(300, -50)
 
 [node name="floor" type="StaticBody2D" parent="." unique_id=527250498]
 modulate = Color(0.3203125, 0.20148385, 0.035214715, 1)
@@ -71,4 +72,13 @@ target_scene = "uid://dhnpjm8ng5pe1"
 target_spawn_id = "FromCastle"
 
 [node name="FromApproach" type="Marker2D" parent="." unique_id=1580798512]
-position = Vector2(200, -50)
+position = Vector2(176, -51)
+
+[node name="DummyEnemy" parent="." unique_id=1778366689 instance=ExtResource("5_ep07o")]
+position = Vector2(824, -42)
+
+[node name="DummyEnemy2" parent="." unique_id=395219992 instance=ExtResource("5_ep07o")]
+position = Vector2(1197, -42)
+
+[node name="DummyEnemy3" parent="." unique_id=1932297756 instance=ExtResource("5_ep07o")]
+position = Vector2(1611, -42)
