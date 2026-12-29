@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="A Light Left Behind"
+config/name="A Light Left Behind - self"
 run/main_scene="uid://xsik3baw2tkg"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
