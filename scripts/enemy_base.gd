@@ -61,6 +61,11 @@ func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 		_flash_timer = flash_duration
 		if _visual != null:
 			_visual.set_flash(true)
+	_update_wear()
+	var spark_color := Color(1.0, 0.86, 0.55, 1.0)
+	if _visual != null:
+		spark_color = _visual.base_color.lightened(0.35)
+	VfxHelper.hit_spark(_vfx_parent(), global_position + Vector2(0.0, -8.0), spark_color, is_heavy)
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_die()
@@ -104,9 +109,12 @@ func _die() -> void:
 	_dead = true
 	velocity = Vector2.ZERO
 	_flash_timer = 0.0
+	var burst_color := Color(0.9, 0.45, 0.45, 1.0)
 	if _visual != null:
+		burst_color = _visual.base_color.lightened(0.15)
 		_visual.set_flash(false)
 		_visual.visible = false
+	VfxHelper.death_burst(_vfx_parent(), global_position, burst_color)
 	_set_contact_active(false)
 	if _collision_shape != null:
 		_collision_shape.set_deferred("disabled", true)
@@ -126,8 +134,39 @@ func _respawn() -> void:
 	if _collision_shape != null:
 		_collision_shape.set_deferred("disabled", false)
 	_set_contact_active(contact_damage > 0)
+	_update_wear()
 	hp_changed.emit(hp, max_hp)
 
 func _set_contact_active(active: bool) -> void:
 	if _contact_hitbox != null:
 		_contact_hitbox.set_deferred("monitoring", active)
+
+func _update_wear() -> void:
+	if _visual != null:
+		_visual.set_damage_wear(float(hp) / float(maxi(max_hp, 1)))
+
+func _vfx_parent() -> Node:
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		return tree.current_scene
+	return get_parent()
+
+## Shared wall + ledge probe against world layer 1 for ground-based subclasses.
+func _probe_blocked(dir: float) -> bool:
+	if is_zero_approx(dir):
+		return true
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var exclude: Array[RID] = [get_rid()]
+	var wall_from := global_position + Vector2(0.0, 4.0)
+	var wall_query := PhysicsRayQueryParameters2D.create(wall_from, wall_from + Vector2(dir * 34.0, 0.0), 1)
+	wall_query.exclude = exclude
+	if not space.intersect_ray(wall_query).is_empty():
+		return true
+	if not is_on_floor():
+		return false
+	var ledge_from := global_position + Vector2(dir * 28.0, 20.0)
+	var ledge_query := PhysicsRayQueryParameters2D.create(ledge_from, ledge_from + Vector2(0.0, 54.0), 1)
+	ledge_query.exclude = exclude
+	return space.intersect_ray(ledge_query).is_empty()

@@ -1,0 +1,45 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/base_enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/cinder_stalker.gd" id="2_script"]
+
+[sub_resource type="RectangleShape2D" id="Shape_body"]
+size = Vector2(36, 72)
+
+[sub_resource type="RectangleShape2D" id="Shape_contact"]
+size = Vector2(36, 72)
+
+[node name="CinderStalker" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+max_hp = 3
+knockback_multiplier = 1.35
+contact_damage = 1
+contact_knockback = 460.0
+contact_lift = -280.0
+flash_duration = 0.08
+knockback_friction = 2000.0
+
+[node name="Visual" parent="."]
+base_color = Color(0.58, 0.25, 0.48, 1)
+stand_rect_size = Vector2(36, 72)
+stand_rect_pos = Vector2(-18, -36)
+
+[node name="ColorRect" parent="Visual"]
+offset_left = -18.0
+offset_top = -36.0
+offset_right = 18.0
+offset_bottom = 36.0
+color = Color(0.58, 0.25, 0.48, 1)
+
+[node name="Tail" type="ColorRect" parent="Visual"]
+offset_left = -30.0
+offset_top = 8.0
+offset_right = -16.0
+offset_bottom = 40.0
+color = Color(0.43, 0.17, 0.36, 1)
+
+[node name="CollisionShape2D" parent="."]
+shape = SubResource("Shape_body")
+
+[node name="CollisionShape2D" parent="ContactHitbox"]
+shape = SubResource("Shape_contact")

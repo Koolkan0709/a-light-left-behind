@@ -1,0 +1,43 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/base_enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/pallid_cantor.gd" id="2_script"]
+
+[sub_resource type="RectangleShape2D" id="Shape_body"]
+size = Vector2(42, 90)
+
+[sub_resource type="RectangleShape2D" id="Shape_contact"]
+size = Vector2(42, 90)
+
+[node name="PallidCantor" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+max_hp = 3
+knockback_multiplier = 1.1
+contact_damage = 0
+flash_duration = 0.08
+knockback_friction = 2200.0
+
+[node name="Visual" parent="."]
+base_color = Color(0.55, 0.78, 0.85, 1)
+stand_rect_size = Vector2(42, 90)
+stand_rect_pos = Vector2(-21, -45)
+
+[node name="ColorRect" parent="Visual"]
+offset_left = -21.0
+offset_top = -45.0
+offset_right = 21.0
+offset_bottom = 45.0
+color = Color(0.55, 0.78, 0.85, 1)
+
+[node name="Hood" type="ColorRect" parent="Visual"]
+offset_left = -14.0
+offset_top = -58.0
+offset_right = 14.0
+offset_bottom = -40.0
+color = Color(0.74, 0.9, 0.94, 1)
+
+[node name="CollisionShape2D" parent="."]
+shape = SubResource("Shape_body")
+
+[node name="CollisionShape2D" parent="ContactHitbox"]
+shape = SubResource("Shape_contact")

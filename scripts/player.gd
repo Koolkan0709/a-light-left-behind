@@ -164,6 +164,7 @@ var _hurt_stun_timer := 0.0
 var _hurt_flash_timer := 0.0
 var _stamina_regen_timer := 0.0
 var _is_dead := false
+var _step_dust_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -321,11 +322,13 @@ func _physics_process(delta: float) -> void:
 			var rate := acceleration if direction != 0.0 else deceleration
 			velocity.x = move_toward(velocity.x, direction * target_speed, rate * delta)
 
+	var fall_speed := velocity.y
 	_update_attack(delta)
 	move_and_slide()
 	if is_on_floor() and not _was_on_floor:
-		_on_landed()
+		_on_landed(fall_speed)
 	_was_on_floor = is_on_floor()
+	_tick_footstep_dust(delta)
 	_update_visual_state()
 
 # --- Attacks -----------------------------------------------------------------
@@ -581,6 +584,7 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 		visual.set_flash(false)
 	velocity = knockback
 	camera.add_trauma(hurt_shake)
+	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(1.0, 0.42, 0.42, 1.0), false)
 	_set_hp(hp - amount)
 	if hp <= 0:
 		_die()
@@ -601,6 +605,7 @@ func _trigger_blessing_break(knockback: Vector2) -> void:
 	visual.set_flash(true)
 	velocity = knockback
 	camera.add_trauma(0.65)
+	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(1.0, 0.9, 0.45, 1.0), true)
 	_set_hp(1)
 	blessing_broken.emit()
 	_update_visual_state()
@@ -645,6 +650,7 @@ func _die() -> void:
 	_hurt_stun_timer = 0.0
 	visual.set_flash(false)
 	visual.set_tint(Color(1.0, 0.55, 0.55))
+	VfxHelper.death_burst(_vfx_parent(), global_position, Color(0.85, 0.85, 0.92, 1.0))
 	_update_visual_state()
 	died.emit()
 	SceneTransition.request_respawn(respawn_delay)
@@ -783,16 +789,35 @@ func _cf(arr: Array[float], idx: int) -> float:
 		return 0.0
 	return arr[clampi(idx, 0, arr.size() - 1)]
 
-# --- VFX / audio hooks (filled in later phases) ------------------------------
+# --- VFX / audio hooks --------------------------------------------------------
+
+func _vfx_parent() -> Node:
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		return tree.current_scene
+	return get_parent()
+
+func _feet_pos() -> Vector2:
+	return global_position + Vector2(0.0, 42.0)
+
+func _tick_footstep_dust(delta: float) -> void:
+	if _is_dead or not is_on_floor():
+		return
+	_step_dust_timer = maxf(_step_dust_timer - delta * (0.6 if _is_low_hitbox else 1.0), 0.0)
+	if _step_dust_timer <= 0.0 and absf(velocity.x) > speed * 0.55:
+		_step_dust_timer = 0.24
+		VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), signf(velocity.x), 0.55)
 
 func _on_jumped() -> void:
-	pass
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), 0.0, 0.8)
 
-func _on_landed() -> void:
-	pass
+func _on_landed(impact_speed := 0.0) -> void:
+	var strength := clampf(impact_speed / 900.0, 0.5, 1.4)
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), 1.0, strength)
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), -1.0, strength)
 
 func _on_dash_started() -> void:
-	pass
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), _dash_direction, 1.15)
 
 func _on_roll_started() -> void:
-	pass
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), _roll_direction, 0.8)
