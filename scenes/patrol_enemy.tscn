@@ -17,7 +17,6 @@ max_hp = 4
 knockback_multiplier = 0.7
 contact_damage = 0
 respawn_delay = 0.0
-hp_bar_offset = Vector2(0, -64)
 
 [node name="Visual" type="Node2D" parent="."]
 script = ExtResource("2_visual")

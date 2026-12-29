@@ -25,7 +25,8 @@ A lone human journeys across a mythical world toward a sealed, decaying castleâ€
 ## Vertical Slice Features (Greybox)
 
 - **Player vitals & feel:** HP (`max_hp = 6`), stamina (`max_stamina = 100`, regen 28/s after 0.55 s delay), hurt i-frames 0.65 s, hurt stun + knockback, roll/dash i-frames, death -> brief delay -> fade -> auto-respawn.
-- **Combat feedback:** attack facing locked per swing, per-swing anti-double-hit list, light/heavy hit-stop (single owner, real-time restore to `1.0`), trauma-based micro screen shake, white hit flash, hurt blink/flash, low-HP HUD pulse (`<= 30%`), enemy world-space HP bars.
+- **Combat feedback:** attack facing locked per swing, per-swing anti-double-hit list, light/heavy hit-stop (single owner, real-time restore to `1.0`), trauma-based micro screen shake, white hit flash, hurt blink/flash, low-HP HUD pulse (`<= 30%`).
+- **Diegetic enemy damage style:** enemies have **no HP bars**. Damage reads through hit flash, knockback/stagger, tint wear and cracks below 50% HP, particles, and death bursts. Player HP/stamina bars remain temporary HUD placeholders.
 - **HUD:** `CanvasLayer` under `Player` (`scenes/hud.tscn`) with HP bar/label, stamina bar, subtle low-HP overlay; signal-driven (no polling when idle).
 - **Durable Dummy (`dummy_enemy.tscn`):** 5 HP, knockback multiplier `1.0`, exported `contact_damage` (0 by default; `DummyEnemy2` in `castle_gate.tscn` has `1`, the other two are safe training targets), hides on death and respawns at spawn point after 1.6 s.
 - **Patrolling melee enemy (`patrol_enemy.tscn`):** `IDLE -> PATROL -> CHASE -> TELEGRAPH -> ATTACK -> RECOVER`, plus `STAGGER` (hit interrupts telegraph/attack) and `DEAD`. 4 HP, knockback multiplier `0.7`, 2 damage, wall + ledge ray probes (will not walk into walls, off ledges, or treat floating one-way platforms overhead as walls). One in `castle_gate.tscn`; two in `scroll_test.tscn` (one on flat floor, one on the raised pillar to exercise ledge turns).
@@ -77,7 +78,7 @@ A lone human journeys across a mythical world toward a sealed, decaying castleâ€
 - **`test_room.tscn`** remains a standalone legacy sandbox (no `room_setup.gd`/doorway); the connected GDD loop is `scroll_test.tscn` â†” `castle_gate.tscn`.
 - **Patroller AI is ground-only:** ray probes stop at walls/ledges and it cannot jump or path around geometry; if blocked during chase it waits/stops rather than pathfinding. No off-screen sleep/deactivation yet (fine for two small rooms).
 - **Dummy respawn is at spawn point after 1.6 s**; a player standing on the spawn point when it returns can be contact-damaged by `DummyEnemy2` (i-frames still apply).
-- **Enemy HP bars** are drawn in `_draw()` on the enemy body (world-space) and always show while alive.
+- **No enemy HP bars by design** (diegetic damage feedback only); player HP/stamina bars are temporary placeholders.
 - **No audio yet** (Phase 4) and timing feel (hit-stop/shake values) is tuned only by greybox playtests.
 
 ---

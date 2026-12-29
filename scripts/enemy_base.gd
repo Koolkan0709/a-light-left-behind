@@ -2,7 +2,8 @@ class_name EnemyBase
 extends CharacterBody2D
 
 ## Shared enemy foundation: HP, take_damage, per-enemy knockback scaling,
-## hit flash, contact damage polling, world-space HP bar and optional respawn.
+## hit flash, contact damage polling and optional respawn.
+## No floating HP bars: damage reads through diegetic feedback only.
 ## Subclasses own movement/AI and call the tick helpers from _physics_process.
 
 @export_group("Vitals")
@@ -25,10 +26,6 @@ extends CharacterBody2D
 ## 0 = stays dead until the room reloads; >0 = respawns at spawn point after delay.
 @export var respawn_delay := 0.0
 
-@export_group("HP Bar")
-@export var hp_bar_size := Vector2(56.0, 7.0)
-@export var hp_bar_offset := Vector2(0.0, -64.0)
-
 signal hp_changed(current: int, maximum: int)
 signal died
 
@@ -50,7 +47,6 @@ func _ready() -> void:
 	_contact_hitbox = get_node_or_null("ContactHitbox") as Area2D
 	_collision_shape = get_node_or_null("CollisionShape2D") as CollisionShape2D
 	_set_contact_active(contact_damage > 0)
-	queue_redraw()
 
 func is_dead() -> bool:
 	return _dead
@@ -65,7 +61,6 @@ func take_damage(amount: int, knockback_x: float) -> bool:
 		if _visual != null:
 			_visual.set_flash(true)
 	hp_changed.emit(hp, max_hp)
-	queue_redraw()
 	if hp <= 0:
 		_die()
 	return true
@@ -114,7 +109,6 @@ func _die() -> void:
 	_set_contact_active(false)
 	if _collision_shape != null:
 		_collision_shape.set_deferred("disabled", true)
-	queue_redraw()
 	died.emit()
 	if respawn_delay > 0.0:
 		_respawn_timer = respawn_delay
@@ -132,20 +126,7 @@ func _respawn() -> void:
 		_collision_shape.set_deferred("disabled", false)
 	_set_contact_active(contact_damage > 0)
 	hp_changed.emit(hp, max_hp)
-	queue_redraw()
 
 func _set_contact_active(active: bool) -> void:
 	if _contact_hitbox != null:
 		_contact_hitbox.set_deferred("monitoring", active)
-
-func _draw() -> void:
-	if _dead:
-		return
-	var w := hp_bar_size.x
-	var h := hp_bar_size.y
-	var origin := hp_bar_offset + Vector2(-w * 0.5, 0.0)
-	draw_rect(Rect2(origin - Vector2(1.0, 1.0), Vector2(w + 2.0, h + 2.0)), Color(0.0, 0.0, 0.0, 0.8))
-	draw_rect(Rect2(origin, Vector2(w, h)), Color(0.13, 0.13, 0.16, 0.9))
-	var ratio := clampf(float(hp) / float(maxi(max_hp, 1)), 0.0, 1.0)
-	if ratio > 0.0:
-		draw_rect(Rect2(origin, Vector2(w * ratio, h)), Color(0.92, 0.24, 0.26, 1.0))

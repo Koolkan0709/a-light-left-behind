@@ -2,7 +2,7 @@ class_name DummyEnemy
 extends EnemyBase
 
 ## Stationary training target. Inherits HP, flash, knockback multiplier,
-## contact damage (per-instance @export contact_damage), HP bar and respawn.
+## contact damage (per-instance @export contact_damage) and respawn.
 
 func _physics_process(delta: float) -> void:
 	if _dead:

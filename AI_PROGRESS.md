@@ -56,3 +56,15 @@ Resume prompt: "Continue A Light Left Behind vertical slice from AI_PROGRESS.md;
 - Updated `README.md`: controls (including stamina costs), vertical-slice feature list, physics layer map, tuning notes, project structure, run/self-check commands, known rough edges/assumptions, roadmap checkboxes.
 - Known rough edges (documented in README): greybox visuals/audio only; stamina/hazard/death rules are exported designer assumptions; `test_room.tscn` unchanged legacy sandbox; patroller is ground-only with no pathfinding/off-screen sleep; dummy respawns at spawn point so standing on it can take contact damage on `DummyEnemy2`; enemy HP bars always drawn in `_draw()`; timing tuned only by greybox playtests.
 - Nothing committed or pushed; no files touched outside project; `addons/`, `opencode.json`, `.agents/`, `.claude/`, existing scenes preserved.
+
+---
+
+# Overnight Alpha Sprint (branch `ai/overnight-alpha`)
+
+## Phase A — Baseline hygiene, enemy HP bar removal, doc rules — DONE
+
+- Branch `ai/overnight-alpha` created from clean `ai/sandbox` baseline (`1001f49`). `tests/test_vertical_slice.tscn` passes headless (`VERTICAL_SLICE_TESTS_PASS`, exit 0).
+- `.godot/` gitignored; `.import`/`.uid` tracked. No stray `scenes/dummy_enemy.gd` exists (actual script is `scripts/dummy_enemy.gd`, referenced by `scenes/dummy_enemy.tscn`).
+- Verified baseline features intact: `DummyEnemy` `contact_damage` 0/1/0 in `castle_gate.tscn`; `TrapHazard` `Mode.DAMAGE_TELEPORT` + optional `respawn_marker`; `SafeRespawn` fallback in `room_setup.gd`.
+- Removed `_draw()` world-space HP bar, `hp_bar_size`, `hp_bar_offset` from `scripts/enemy_base.gd`; dropped the now-dead `hp_bar_offset` overrides from `dummy_enemy.tscn` / `patrol_enemy.tscn`. No enemy HP bar drawing remains anywhere.
+- Docs: `AGENTS.md` adds zero-floating-HP-bars, cut double jump, live-editor preference and single hit-stop owner rules; `GDD.md` combat notes document diegetic enemy damage + temporary player bars; `README.md` spoiler-free and updated to diegetic damage style.
