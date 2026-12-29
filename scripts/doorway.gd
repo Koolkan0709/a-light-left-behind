@@ -2,14 +2,35 @@ extends Area2D
 
 @export_file("*.tscn") var target_scene: String
 @export var target_spawn_id := ""
+@export var locked := false
+@export var locked_visual: CanvasItem
 
 var _triggered := false
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	_sync_locked_visual()
+
+func set_locked(value: bool) -> void:
+	locked = value
+	_sync_locked_visual()
+	if not locked and is_inside_tree():
+		call_deferred("_try_overlapping_player")
+
+func _sync_locked_visual() -> void:
+	if locked_visual != null and is_instance_valid(locked_visual):
+		locked_visual.visible = locked
+
+func _try_overlapping_player() -> void:
+	if locked or _triggered or not is_inside_tree():
+		return
+	for body in get_overlapping_bodies():
+		if body is Node2D and (body as Node2D).is_in_group("player"):
+			_on_body_entered(body as Node2D)
+			return
 
 func _on_body_entered(body: Node2D) -> void:
-	if _triggered or target_scene.is_empty() or not body.is_in_group("player"):
+	if locked or _triggered or target_scene.is_empty() or not body.is_in_group("player"):
 		return
 	if SceneTransition.is_busy():
 		return

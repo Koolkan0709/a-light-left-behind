@@ -382,6 +382,183 @@ func _run() -> void:
 	_check(pen.is_dead() and not pen._visual.visible, "penitent dies and hides")
 	SceneTransition.cancel_hitstop()
 	pen.queue_free()
+	await get_tree().process_frame
+
+	# --- Phase D: The Guardian boss prototype ---
+	p.queue_free()
+	for stray in get_tree().get_nodes_in_group("enemy_projectiles"):
+		stray.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	GameState.reset_defaults()
+	SceneTransition.restore_full_stats()
+	SceneTransition.cancel_hitstop()
+	_check(is_equal_approx(Engine.time_scale, 1.0), "boss tests start at normal time scale")
+	p = load("res://scenes/player.tscn").instantiate()
+	add_child(p)
+	p.global_position = Vector2(-450, -42)
+	p.is_invulnerable = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var test_door: Area2D = load("res://scenes/doorway.tscn").instantiate()
+	test_door.name = "ExitDoor"
+	test_door.position = Vector2(-580, -70)
+	test_door.set("locked", true)
+	add_child(test_door)
+
+	var boss: BossPrototype = load("res://scenes/boss_prototype.tscn").instantiate()
+	add_child(boss)
+	boss.global_position = Vector2(300, -129)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(boss.collision_layer == 4 and boss.collision_mask == 1, "boss layers")
+	_check(boss.max_hp >= 20 and boss.knockback_multiplier < 0.25, "boss is durable and knockback resistant")
+	var boss_rect := boss.get_node("Visual/ColorRect") as ColorRect
+	_check(boss_rect.size.y >= 225.0 and boss_rect.size.y <= 300.0, "boss placeholder is 225-300 px tall")
+	_check(boss.get("hp_bar_size") == null and boss.find_children("*", "ProgressBar", true, false).is_empty(), "boss has zero floating hp bars")
+	_check(boss._title_bar is CanvasLayer and not boss._title_bar.visible, "boss title bar starts hidden")
+	_check(boss._state == BossPrototype.State.DORMANT and boss._visual.scale.y < 0.8, "boss starts slumped and dormant")
+	var pacing: BossPacing = boss.get_node("Pacing") as BossPacing
+	_check(pacing.visual_fps_step > 0.0 and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes tuning knobs")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "boss setup never touches Engine.time_scale")
+	for i in 3:
+		await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.DORMANT, "boss stays dormant while player is far")
+
+	# Wake on proximity; suppressed local clock + stepped visual + tremor.
+	p.global_position = Vector2(-20, -42)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.AWAKENING and boss._title_bar.visible, "boss wakes on proximity and shows title bar")
+	_check(is_equal_approx(pacing.state_delta(1.0, true, false), 0.5), "suppressed state clock runs at local tempo scale")
+	_check(is_equal_approx(pacing.state_delta(1.0, false, false), 1.0), "unsuppressed state clock runs at full speed")
+	_check(pacing.consume_visual_tick(0.2, true, false) and not pacing.consume_visual_tick(0.01, true, false), "visual pose steps at visual_fps_step")
+	_check(pacing.tremor_offset(0.05, true, false).length() > 0.0 and pacing.tremor_offset(0.05, false, true) == Vector2.ZERO, "tremor only while suppressed")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "pacing leaves global time scale alone")
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.AWAKENING or boss._state == BossPrototype.State.IDLE, "boss awakening progresses")
+	var wake_guard := 0
+	while boss._phase < 1 and wake_guard < 120:
+		await get_tree().physics_frame
+		wake_guard += 1
+	_check(boss._phase == 1 and boss._state == BossPrototype.State.IDLE, "boss enters phase 1 after waking")
+
+	# Phase 1: slowed telegraphed lunge, slam and reposition hop.
+	_check(boss._is_suppressed() and is_equal_approx(boss._state_delta(1.0), 0.5), "phase 1 idle/attack clock is suppressed")
+	boss._start_lunge()
+	_check(boss._state == BossPrototype.State.LUNGE_TELEGRAPH and boss._last_attack == 1, "phase 1 lunge starts telegraphed")
+	boss._enter_lunge_active()
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.LUNGE and boss._attack_hitbox.monitoring and not boss._attack_shape.disabled, "lunge active window enables attack hitbox")
+	boss._after_lunge()
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.RECOVER and not boss._attack_hitbox.monitoring and boss._attack_shape.disabled, "lunge end closes attack window")
+	boss._start_slam()
+	_check(boss._state == BossPrototype.State.SLAM_TELEGRAPH and boss._last_attack == 2, "phase 1 slam starts telegraphed")
+	boss._enter_slam_active()
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.SLAM and boss._attack_hitbox.monitoring, "slam active window enables attack hitbox")
+	boss._after_slam()
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.RECOVER and boss._recover_next == BossPrototype.RecoverNext.IDLE, "phase 1 slam recovers to idle")
+	boss._enter_idle(false)
+	boss._start_hop()
+	_check(boss._state == BossPrototype.State.HOP and boss.velocity.y < 0.0, "reposition hop leaves the ground")
+	var hop_guard := 0
+	while boss._state != BossPrototype.State.IDLE and hop_guard < 120:
+		await get_tree().physics_frame
+		hop_guard += 1
+	_check(boss._state == BossPrototype.State.IDLE and boss.is_on_floor(), "reposition hop lands into idle")
+
+	# ~50% HP Surge: smooth 60fps single strike; Blessing Break survives at 1 HP.
+	boss._enter_idle(false)
+	boss._phase = 1
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p.velocity = Vector2.ZERO
+	p.has_blessing = true
+	GameState.has_blessing = true
+	p._set_hp(p.max_hp)
+	p.global_position = Vector2(boss.global_position.x - 150.0, -42.0)
+	await get_tree().physics_frame
+	var target_hp := int(ceil(float(boss.max_hp) * boss.surge_trigger_ratio))
+	var surge_trigger_damage := boss.hp - target_hp
+	_check(surge_trigger_damage > 0 and boss.take_damage(surge_trigger_damage, 0.0, false), "boss reaches surge threshold")
+	_check(boss._state == BossPrototype.State.SURGE and boss._surged and boss.hp == target_hp, "50% HP triggers the Surge")
+	_check(not boss._is_suppressed() and is_equal_approx(boss._state_delta(1.0), 1.0), "Surge releases local clock to smooth 60fps")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "Surge never alters Engine.time_scale")
+	var surge_guard := 0
+	while p.has_blessing and surge_guard < 120:
+		await get_tree().physics_frame
+		surge_guard += 1
+	_check(not p.has_blessing and not GameState.has_blessing, "blessed lethal surge consumes Blessing")
+	_check(p.hp == 1 and p.is_alive(), "Blessing Break caps dark-power surge at 1 HP")
+	_check(p.velocity.x < 0.0, "Blessing Break knocks the player back")
+	var phase2_guard := 0
+	while boss._phase < 2 and phase2_guard < 120:
+		await get_tree().physics_frame
+		phase2_guard += 1
+	_check(boss._phase == 2 and boss._surged and boss._state == BossPrototype.State.RECOVER, "Surge ends in phase 2 recovery")
+	_check(is_equal_approx(boss._state_delta(1.0), 0.5 * boss.phase2_tempo_multiplier), "phase 2 runs faster combo tempo")
+	p.is_invulnerable = true
+
+	# Phase 2: combo debuts slam -> lunge -> shockwave, then exhaustion punish window.
+	boss._enter_idle(false)
+	boss._choose_attack(300.0)
+	_check(boss._state == BossPrototype.State.SLAM_TELEGRAPH and boss._combo_step == 0, "phase 2 combo starts with slam")
+	boss._enter_slam_active()
+	boss._after_slam()
+	_check(boss._state == BossPrototype.State.RECOVER and boss._combo_step == 1 and boss._recover_next == BossPrototype.RecoverNext.LUNGE_TELEGRAPH, "phase 2 combo chains slam into lunge")
+	boss._start_lunge()
+	boss._enter_lunge_active()
+	boss._after_lunge()
+	_check(boss._state == BossPrototype.State.RECOVER and boss._combo_step == 2 and boss._recover_next == BossPrototype.RecoverNext.SHOCKWAVE_TELEGRAPH, "phase 2 combo chains lunge into shockwave")
+	boss._start_shockwave()
+	boss._enter_shockwave_cast()
+	var waves := get_tree().get_nodes_in_group("enemy_projectiles")
+	_check(waves.size() == 1 and waves[0] is EnemyProjectile, "phase 2 shockwave spawns a floor projectile")
+	var wave: EnemyProjectile = waves[0]
+	_check(not wave.deflectable and wave.collision_layer == 16 and wave.collision_mask == 3, "shockwave is an un-deflectable layer-5 projectile")
+	_check(signf(wave.direction.x) == boss._facing and wave.damage == boss.shockwave_damage, "shockwave sweeps in the boss facing direction")
+	boss._state_timer = 0.0
+	boss._tick_shockwave(0.016)
+	_check(boss._state == BossPrototype.State.EXHAUSTED and is_equal_approx(boss._state_timer, boss.exhaust_time), "combo finisher leaves the boss exhausted")
+	wave.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(get_tree().get_nodes_in_group("enemy_projectiles").is_empty(), "shockwave cleans up with room/projectile cleanup")
+	var exhaust_hp := boss.hp
+	boss.take_damage(1, 0.0, false)
+	_check(boss.hp == exhaust_hp - (1 + boss.exhausted_damage_bonus), "exhausted boss takes bonus damage")
+	_check(boss._state == BossPrototype.State.EXHAUSTED, "exhaustion persists while punished")
+
+	# Victory: hidden title, death burst, exit unlock; respawn resets to dormant.
+	boss.take_damage(999, 0.0, true)
+	_check(boss.is_dead() and boss._state == BossPrototype.State.DEAD, "boss dies at 0 HP")
+	_check(not boss._title_bar.visible and not boss._visual.visible, "boss death hides title bar and visual")
+	_check(not test_door.get("locked"), "boss victory unlocks the exit doorway")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(boss._attack_shape.disabled and boss._collision_shape.disabled and not boss._attack_hitbox.monitoring, "dead boss leaves no active hitbox or collision")
+	p.global_position = Vector2(-560, -42)
+	p.velocity = Vector2.ZERO
+	boss._respawn()
+	await get_tree().physics_frame
+	_check(not boss.is_dead() and boss.hp == boss.max_hp and boss._state == BossPrototype.State.DORMANT, "boss respawn resets to full HP and dormant")
+	_check(not boss._title_bar.visible and boss._visual.visible and not boss._collision_shape.disabled, "boss respawn restores visual and collision")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "boss fight leaves Engine.time_scale at 1.0")
+
+	# Unblessed dark-power surge stays lethal and requests a clean room reset (kept last).
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p.has_blessing = false
+	GameState.has_blessing = false
+	p._set_hp(p.max_hp)
+	var lethal_hit: bool = p.take_damage(boss.surge_damage, Vector2(-300.0, -120.0), true)
+	_check(lethal_hit and p.hp == 0 and not p.is_alive(), "unblessed dark-power surge is lethal")
+	_check(SceneTransition.is_busy(), "player death requests a clean room reset")
 
 	if _failures.is_empty():
 		print("VERTICAL_SLICE_TESTS_PASS")

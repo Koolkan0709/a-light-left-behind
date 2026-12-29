@@ -1,0 +1,180 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/boss_prototype.gd" id="1_boss"]
+[ext_resource type="Script" path="res://scripts/character_visual.gd" id="2_visual"]
+[ext_resource type="Script" path="res://scripts/boss_pacing.gd" id="3_pacing"]
+
+[sub_resource type="RectangleShape2D" id="Rect_body"]
+size = Vector2(170, 258)
+
+[sub_resource type="RectangleShape2D" id="Rect_contact"]
+size = Vector2(170, 258)
+
+[sub_resource type="RectangleShape2D" id="Rect_attack"]
+size = Vector2(150, 176)
+
+[node name="BossPrototype" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_boss")
+max_hp = 24
+knockback_multiplier = 0.08
+contact_damage = 0
+respawn_delay = 0.0
+exit_door_path = NodePath("../ExitDoor")
+
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_visual")
+base_color = Color(0.36, 0.32, 0.29, 1)
+stand_rect_size = Vector2(170, 258)
+stand_rect_pos = Vector2(-85, -129)
+crouch_rect_size = Vector2(170, 110)
+crouch_rect_pos = Vector2(-85, 19)
+wear_darken = 0.6
+crack_color = Color(0.04, 0.03, 0.03, 0.92)
+
+[node name="ColorRect" type="ColorRect" parent="Visual"]
+offset_left = -85.0
+offset_top = -129.0
+offset_right = 85.0
+offset_bottom = 129.0
+mouse_filter = 2
+color = Color(0.36, 0.32, 0.29, 1)
+
+[node name="Mantle" type="ColorRect" parent="Visual"]
+offset_left = -111.0
+offset_top = -129.0
+offset_right = 111.0
+offset_bottom = -72.0
+mouse_filter = 2
+color = Color(0.25, 0.22, 0.21, 1)
+
+[node name="Visor" type="ColorRect" parent="Visual"]
+offset_left = -26.0
+offset_top = -118.0
+offset_right = 26.0
+offset_bottom = -98.0
+mouse_filter = 2
+color = Color(0.82, 0.62, 0.36, 1)
+
+[node name="Seam" type="ColorRect" parent="Visual"]
+offset_left = -8.0
+offset_top = -44.0
+offset_right = 8.0
+offset_bottom = 62.0
+mouse_filter = 2
+color = Color(0.2, 0.18, 0.17, 1)
+
+[node name="Gauntlet" type="ColorRect" parent="Visual"]
+offset_left = -106.0
+offset_top = -16.0
+offset_right = -66.0
+offset_bottom = 94.0
+mouse_filter = 2
+color = Color(0.28, 0.25, 0.23, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Rect_body")
+
+[node name="ContactHitbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox"]
+shape = SubResource("Rect_contact")
+
+[node name="AttackHitbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox" disabled=true]
+shape = SubResource("Rect_attack")
+
+[node name="Visual" type="Node2D" parent="AttackHitbox"]
+visible = false
+
+[node name="ColorRect" type="ColorRect" parent="AttackHitbox/Visual"]
+offset_left = -75.0
+offset_top = -88.0
+offset_right = 75.0
+offset_bottom = 88.0
+mouse_filter = 2
+color = Color(1, 0.52, 0.3, 0.65)
+
+[node name="Pacing" type="Node" parent="."]
+script = ExtResource("3_pacing")
+
+[node name="TitleBar" type="CanvasLayer" parent="."]
+visible = false
+layer = 10
+
+[node name="Root" type="Control" parent="TitleBar"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Backdrop" type="ColorRect" parent="TitleBar/Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -86.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.035, 0.035, 0.045, 0.78)
+
+[node name="TopLine" type="ColorRect" parent="TitleBar/Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -89.0
+offset_bottom = -86.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.78, 0.58, 0.32, 0.85)
+
+[node name="NameLabel" type="Label" parent="TitleBar/Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -78.0
+offset_right = -48.0
+offset_bottom = -46.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.96, 0.88, 0.72, 1)
+theme_override_font_sizes/font_size = 24
+text = "THE GUARDIAN"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="TitleBar/Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -44.0
+offset_right = -48.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.68, 0.68, 0.74, 1)
+theme_override_font_sizes/font_size = 13
+text = "SEALED WARDEN OF THE HALL"
+horizontal_alignment = 1

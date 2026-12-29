@@ -2,6 +2,26 @@
 
 Status: in progress (Phases A-D done; E-G pending). Final summary, commit list, controls, tuning tables, test results and morning priorities are filled in at Phase G.
 
+## Phase D - The Guardian Boss Prototype (for morning review)
+
+- Scenes: `res://scenes/boss_arena_test.tscn` (playable hall), `res://scenes/boss_prototype.tscn`; scripts: `scripts/boss_prototype.gd`, `scripts/boss_pacing.gd`.
+- Arena: 2600x840 px interior greybox grand hall with pillars, ceiling, side walls, camera bounds (0..2400 / -840..0), entry marker `FromCastleInterior`, `SafeRespawn`, placeholder checkpoint lantern, sealed exit back to `castle_interior_test.tscn` (unlocked by victory).
+- Boss: 170x258 placeholder (24 HP, knockback multiplier 0.08, zero floating HP bar), optional bottom title bar (`show_title_bar`), starts slumped/dormant and wakes on proximity. Pacing helper slows only the boss's local state/attack clock (`attack_tempo_scale 0.5`) and steps the pose at `visual_fps_step 7` with subtle tremor; `Engine.time_scale` is never touched.
+- Attacks / beats:
+
+| Beat | Trigger / State | Telegraph & Cue | Numbers | Counterplay |
+|---|---|---|---|---|
+| Reposition hop | `HOP` (out of range) | Leaps toward player with dust puff | `hop_speed 330`, `hop_lift -540` (~120 px hop) | Close distance / punish landing |
+| Heavy lunge slash | Phase 1 `LUNGE_TELEGRAPH` -> `LUNGE` | 0.55 s orange tint + coiled pose (1.1 s real at 0.5 tempo); stretched lunge, 150x176 layer-5 box | `lunge_speed 540`, `lunge_active_time 0.24`, `lunge_damage 2`, knockback 620 / lift -300, `lunge_range 380` | Jump/roll through or stay out of 380 px |
+| Overhead slam | Phase 1 `SLAM_TELEGRAPH` -> `SLAM` | 0.7 s orange tint + raised pose; 200x116 box in front with dust + shake | `slam_damage 2`, knockback 700 / lift -360, `slam_range 170`, `slam_reach 116` | Back off or roll past; long recovery |
+| Surge (Locked Signature Beat) | Once at <= 50% HP (`surge_trigger_ratio 0.5`), replaces stutter for one strike | Snaps to white-hot tint and smooth 60 FPS in 0.1 s, no orange telegraph, 160x230 box, 900 px/s for 0.22 s | `surge_damage 99` (dark power), knockback 560 / lift -260, then 0.9 s recover | One instant reaction strike; Blessing Break caps at 1 HP; without Blessing it is lethal |
+| Phase 2 combo | Below 50% HP, 1.5x tempo (`phase2_tempo_multiplier`) | Combo: slam telegraph -> slam -> 0.16 s link -> lunge telegraph -> lunge -> 0.16 s link -> shockwave telegraph | Each telegraph shorter in real time at 0.75 effective tempo | Learn the chain, save dash/roll for lunge or shockwave |
+| Floor shockwave sweep | Phase 2 combo finisher `SHOCKWAVE_TELEGRAPH` -> `SHOCKWAVE` | 0.45 s orange telegraph, then non-deflectable layer-5 projectile sweeps along the floor (36x40, 420 px/s, 1 dmg, 2.6 s) | `shockwave_knockback 480`, `shockwave_lift -260` | Jump over it; it is not deflectable |
+| Exhaustion punish window | After combo finisher (`EXHAUSTED`) | Blue slumped tint + cracks; 1.6 s | Incoming hits deal +1 (`exhausted_damage_bonus`) | Burst damage window |
+| Victory | HP 0 | Death burst, sparks, dust, camera shake; title bar hides; exit seal disappears | Unlocks `ExitDoor` (`set_locked(false)`) | Walk through the opened doorway (leads to `castle_interior_test.tscn` once Phase F adds it) |
+
+- Blessing Break rule: the Surge hit is dark power (`Player.take_damage(..., dark_power = true)`). If the player has Blessing, it is consumed, the player is knocked back with 1.0 s i-frames and capped at 1 HP. Without Blessing, HP drops to 0 and the room reloads cleanly to the entry marker with the Guardian reset to dormant/full HP.
+
 ## 3. New Invented Enemy Types (Phase C)
 
 All three extend `EnemyBase` through scene inheritance of `scenes/base_enemy.tscn`, live on collision layer 3 (value 4) with world mask 1, have zero floating HP bars (diegetic hit flash, knockback, body darkening + crack rects below 50% HP, hit/death particles), pause off-screen via `VisibleOnScreenEnabler2D` (320x320 rect), and expose every number below as an `@export` knob for tuning or reskinning. Shared scene defaults: contact/attack hitboxes sit on layer 5 (value 16) with player mask 2.
