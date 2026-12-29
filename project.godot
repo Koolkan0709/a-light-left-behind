@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+GameState="*res://scripts/game_state.gd"
 SceneTransition="*uid://c4c047aa6rnxv"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 

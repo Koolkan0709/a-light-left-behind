@@ -110,6 +110,139 @@ func _run() -> void:
 	_check(trap.collision_mask == 2, "trap detects player layer 2")
 	_check(int(trap.get("mode")) == 0, "trap defaults to damage + knockback")
 
+	# --- Phase B: player combat / movement feel ---
+	player.queue_free()
+	dummy.queue_free()
+	patrol.queue_free()
+	trap.queue_free()
+	await get_tree().process_frame
+	Input.action_release("crouch")
+	Input.action_release("jump")
+	GameState.reset_defaults()
+	SceneTransition.restore_full_stats()
+	var p: Player = load("res://scenes/player.tscn").instantiate()
+	add_child(p)
+	p.global_position = Vector2(-300, -42)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(p.is_on_floor(), "phase B player grounded")
+	_check(not p.has_double_jump and not GameState.unlock_ability("double_jump"), "double jump is cut and cannot be unlocked")
+	_check(p.has_dash and p.has_roll and not p.has_blessing, "dash/roll default unlocked, blessing locked")
+
+	# 3-hit light combo: buffered chain, distinct damage on finisher.
+	var combo_damages: Array[int] = []
+	var guard := 0
+	for expected_idx in 3:
+		p._buffer_light = 0.2
+		guard = 0
+		while p.get_combo_index() != expected_idx and guard < 40:
+			await get_tree().physics_frame
+			guard += 1
+		combo_damages.append(p._attack_damage)
+		guard = 0
+		while p._attack_state != Player.AttackState.COOLDOWN and guard < 90:
+			await get_tree().physics_frame
+			guard += 1
+	_check(combo_damages == [1, 1, 2], "light combo damage steps [1,1,2] (got %s)" % str(combo_damages))
+	var guard_none := 0
+	while p._attack_state != Player.AttackState.NONE and guard_none < 90:
+		await get_tree().physics_frame
+		guard_none += 1
+
+	# Heavy: windup anticipation before the active hitbox, costs stamina.
+	p._buffer_heavy = 0.2
+	for i in 20:
+		await get_tree().physics_frame
+		if p._attack_state != Player.AttackState.NONE:
+			break
+	_check(p._attack_state == Player.AttackState.WINDUP, "heavy starts in windup")
+	_check(not p.is_attack_active(), "heavy windup is not active")
+	_check(p.stamina < p.max_stamina - 20.0, "heavy spends stamina")
+	guard = 0
+	while not p.is_attack_active() and guard < 40:
+		await get_tree().physics_frame
+		guard += 1
+	_check(p.is_attack_active() and p._attack_kind == Player.AttackKind.HEAVY, "heavy becomes active after windup")
+	guard = 0
+	while p._attack_state != Player.AttackState.NONE and guard < 120:
+		await get_tree().physics_frame
+		guard += 1
+
+	# Down-air pogo: bounce off a dummy and damage it once.
+	var pogo_dummy: EnemyBase = load("res://scenes/dummy_enemy.tscn").instantiate()
+	add_child(pogo_dummy)
+	pogo_dummy.global_position = Vector2(-100, -42)
+	await get_tree().physics_frame
+	p.global_position = Vector2(-100, -105)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("crouch")
+	p._buffer_light = 0.2
+	var pogo_hit := false
+	for i in 40:
+		await get_tree().physics_frame
+		if p.velocity.y <= p.pogo_bounce_velocity * 0.5:
+			pogo_hit = true
+			break
+	Input.action_release("crouch")
+	_check(pogo_hit, "down air attack pogo-bounces")
+	_check(pogo_dummy.hp == pogo_dummy.max_hp - p.air_down_attack_damage, "pogo damaged dummy once")
+	SceneTransition.cancel_hitstop()
+	pogo_dummy.queue_free()
+
+	# Air dash: one per airtime; blocked until landing.
+	p._cancel_attack(true)
+	p.global_position = Vector2(-300, -400)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p._air_dashes_left = p.air_dashes_per_airtime
+	p._dash_cooldown_timer = 0.0
+	p._buffer_dash = 0.3
+	for i in 4:
+		await get_tree().physics_frame
+	_check(p._dash_timer > 0.0 and p._air_dashes_left == 0, "air dash starts and spends charge")
+	p._dash_timer = 0.0
+	p._dash_cooldown_timer = 0.0
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	p._buffer_dash = 0.3
+	for i in 4:
+		await get_tree().physics_frame
+	_check(p._dash_timer <= 0.0, "second air dash blocked until landing")
+
+	# Crouch under a low ceiling: cannot stand until clear.
+	p._buffer_dash = 0.0
+	p._cancel_dash_if_active()
+	p.global_position = Vector2(450, -42)
+	p.velocity = Vector2.ZERO
+	p.stamina = p.max_stamina
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("crouch")
+	for i in 5:
+		await get_tree().physics_frame
+	_check(p.is_low_hitbox(), "crouch lowers hitbox")
+	var ceiling := StaticBody2D.new()
+	ceiling.collision_layer = 1
+	var cshape := CollisionShape2D.new()
+	var crect := RectangleShape2D.new()
+	crect.size = Vector2(120, 12)
+	cshape.shape = crect
+	ceiling.add_child(cshape)
+	ceiling.position = Vector2(450, -56)
+	add_child(ceiling)
+	await get_tree().physics_frame
+	Input.action_release("crouch")
+	for i in 8:
+		await get_tree().physics_frame
+	_check(p.is_low_hitbox(), "low ceiling blocks standing up")
+	ceiling.queue_free()
+	for i in 8:
+		await get_tree().physics_frame
+	_check(not p.is_low_hitbox(), "stands up once ceiling is clear")
+
 	if _failures.is_empty():
 		print("VERTICAL_SLICE_TESTS_PASS")
 		get_tree().quit(0)

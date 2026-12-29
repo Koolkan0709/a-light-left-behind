@@ -2,6 +2,8 @@ class_name Player
 extends CharacterBody2D
 
 enum AttackState { NONE, WINDUP, ACTIVE, COOLDOWN }
+enum AttackKind { LIGHT, HEAVY }
+enum AttackDir { HORIZONTAL, DOWN }
 
 @export_group("Movement (1920x1080 / 3x Scale)")
 @export var speed := 540.0
@@ -9,36 +11,68 @@ enum AttackState { NONE, WINDUP, ACTIVE, COOLDOWN }
 @export var acceleration := 4200.0
 @export var deceleration := 5400.0
 @export var jump_velocity := -1020.0
-@export var double_jump_velocity := -960.0
 @export var gravity := 2940.0
 @export var coyote_time := 0.15
 @export var jump_buffer_time := 0.1
 @export var jump_cut := 0.5
+
+@export_group("Crouch Safety")
+@export var stand_size := Vector2(48, 84)
+@export var crouch_size := Vector2(48, 42)
+@export var crouch_offset_y := 21.0
+@export var crouch_ceiling_mask := 1
 
 @export_group("Movement Techs & Unlockables")
 @export var has_dash := true
 @export var dash_speed := 1350.0
 @export var dash_duration := 0.18
 @export var dash_cooldown := 0.45
+@export var air_dashes_per_airtime := 1
 @export var has_roll := true
 @export var roll_speed := 720.0
 @export var roll_duration := 0.26
 @export var roll_cooldown := 0.35
+@export var has_blessing := false
+## Double jump is cut from Part 1; permanently locked off.
 @export var has_double_jump := false
-@export var max_air_jumps := 1
 
-@export_group("Combat (3x Scale)")
-@export var light_damage := 1
-@export var light_knockback := 450.0
-@export var light_windup := 0.0
-@export var light_active := 0.10
-@export var light_cooldown := 0.15
+@export_group("Input Buffering")
+@export var attack_buffer_time := 0.16
+@export var dash_buffer_time := 0.12
+@export var roll_buffer_time := 0.14
 
+@export_group("Light Attack Combo")
+@export var light_damage_combo: Array[int] = [1, 1, 2]
+@export var light_knockback_combo: Array[float] = [450.0, 520.0, 760.0]
+@export var light_reach_combo: Array[float] = [54.0, 58.0, 70.0]
+@export var light_windup_combo: Array[float] = [0.0, 0.03, 0.05]
+@export var light_active_combo: Array[float] = [0.09, 0.09, 0.12]
+@export var light_cooldown_combo: Array[float] = [0.15, 0.15, 0.24]
+@export var light_lunge_combo: Array[float] = [70.0, 90.0, 150.0]
+@export var light_hitstop_combo: Array[float] = [0.035, 0.045, 0.07]
+@export var light_shake_combo: Array[float] = [0.10, 0.14, 0.20]
+@export var combo_reset_window := 0.30
+
+@export_group("Heavy Attack")
 @export var heavy_damage := 3
 @export var heavy_knockback := 900.0
 @export var heavy_windup := 0.15
 @export var heavy_active := 0.15
 @export var heavy_cooldown := 0.30
+@export var heavy_lunge := 220.0
+@export var heavy_reach := 62.0
+@export var heavy_hitstop := 0.07
+@export var heavy_shake := 0.24
+
+@export_group("Air Attacks & Pogo")
+@export var air_down_attack_enabled := true
+@export var air_attack_damage := 1
+@export var air_attack_knockback := 420.0
+@export var air_down_attack_damage := 1
+@export var air_down_attack_knockback := 260.0
+@export var pogo_bounce_enabled := true
+@export var pogo_bounce_velocity := -780.0
+@export var pogo_resets_air_dash := true
 
 @export_group("Vitals & Stamina")
 @export var max_hp := 6
@@ -52,6 +86,7 @@ enum AttackState { NONE, WINDUP, ACTIVE, COOLDOWN }
 
 @export_group("Damage & Knockback")
 @export var hurt_invulnerability := 0.65
+@export var blessing_break_invulnerability := 1.0
 @export var hurt_stun_duration := 0.18
 @export var hurt_blink_interval := 0.06
 @export var knockback_friction := 2600.0
@@ -65,10 +100,12 @@ enum AttackState { NONE, WINDUP, ACTIVE, COOLDOWN }
 @export var hit_shake_light := 0.10
 @export var hit_shake_heavy := 0.24
 @export var hurt_shake := 0.35
+@export var pogo_shake := 0.12
 
 signal hp_changed(current: int, maximum: int)
 signal stamina_changed(current: float, maximum: float)
 signal died
+signal blessing_broken
 
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var visual: CharacterVisual = $Visual
@@ -87,24 +124,38 @@ var _dash_direction := 1.0
 var _roll_direction := 1.0
 var _coyote_timer := 0.0
 var _jump_buffer_timer := 0.0
-var _air_jumps_left := 0
-var _can_air_dash := true
+var _air_dashes_left := 1
+var _was_on_floor := true
 
 var _dash_timer := 0.0
 var _dash_cooldown_timer := 0.0
 var _roll_timer := 0.0
 var _roll_cooldown_timer := 0.0
 var _is_low_hitbox := false
+var _last_dash_ratio := 0.0
+
+var _buffer_light := 0.0
+var _buffer_heavy := 0.0
+var _buffer_dash := 0.0
+var _buffer_roll := 0.0
 
 var _attack_state := AttackState.NONE
+var _attack_kind := AttackKind.LIGHT
+var _attack_dir := AttackDir.HORIZONTAL
 var _attack_timer := 0.0
 var _attack_damage := 0
 var _attack_knockback := 0.0
 var _attack_active_time := 0.0
 var _attack_cooldown_time := 0.0
+var _attack_hitstop := 0.0
+var _attack_shake := 0.0
 var _attack_facing := 1.0
 var _attack_color := Color.WHITE
 var _attack_is_heavy := false
+var _attack_reach := 54.0
+var _attack_lunge := 0.0
+var _combo_index := -1
+var _combo_window_timer := 0.0
 var _hit_bodies: Array[Node2D] = []
 var _swing_tween: Tween
 
@@ -118,13 +169,18 @@ func _ready() -> void:
 	add_to_group("player")
 	attack_shape.disabled = true
 	attack_visual.visible = false
+	if attack_shape.shape != null:
+		attack_shape.shape = attack_shape.shape.duplicate()
 	attack_hitbox.body_entered.connect(_on_attack_hitbox_body_entered)
+	visual.ensure_dash_rim()
+	refresh_unlocks()
 
 	var saved_hp: int = SceneTransition.get_saved_hp()
 	hp = clampi(saved_hp, 1, maxi(max_hp, 1)) if saved_hp > 0 else maxi(max_hp, 1)
 	var saved_stamina: float = SceneTransition.get_saved_stamina()
 	stamina = clampf(saved_stamina, 0.0, maxf(max_stamina, 0.0)) if saved_stamina >= 0.0 else maxf(max_stamina, 0.0)
 
+	_air_dashes_left = air_dashes_per_airtime
 	visual.set_placeholder_crouch(false)
 	_sync_facing_visuals()
 	_update_visual_state()
@@ -132,9 +188,13 @@ func _ready() -> void:
 	stamina_changed.emit(stamina, max_stamina)
 	SceneTransition.store_player_stats(hp, stamina)
 
+func refresh_unlocks() -> void:
+	has_dash = GameState.has_dash
+	has_roll = GameState.has_roll
+	has_blessing = GameState.has_blessing
+	has_double_jump = false
+
 func _physics_process(delta: float) -> void:
-	_dash_cooldown_timer = maxf(_dash_cooldown_timer - delta, 0.0)
-	_roll_cooldown_timer = maxf(_roll_cooldown_timer - delta, 0.0)
 	_tick_status_timers(delta)
 
 	if _is_dead:
@@ -158,18 +218,23 @@ func _physics_process(delta: float) -> void:
 
 	if is_on_floor():
 		_coyote_timer = coyote_time
-		_air_jumps_left = max_air_jumps
-		_can_air_dash = true
+		_air_dashes_left = air_dashes_per_airtime
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer_timer = jump_buffer_time
-	else:
-		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
+	if Input.is_action_just_pressed("light_attack"):
+		_buffer_light = attack_buffer_time
+	if Input.is_action_just_pressed("heavy_attack"):
+		_buffer_heavy = attack_buffer_time
+	if Input.is_action_just_pressed("dash"):
+		_buffer_dash = dash_buffer_time
+	if Input.is_action_just_pressed("roll"):
+		_buffer_roll = roll_buffer_time
 
 	var direction := Input.get_axis("move_left", "move_right")
-	if direction != 0.0 and _attack_state == AttackState.NONE and _roll_timer <= 0.0:
+	if direction != 0.0 and _attack_state == AttackState.NONE and _roll_timer <= 0.0 and _dash_timer <= 0.0:
 		_facing = signf(direction)
 	_sync_facing_visuals()
 
@@ -183,19 +248,22 @@ func _physics_process(delta: float) -> void:
 		_update_visual_state()
 		return
 
-	# Trigger Dash (ground or 1 mid-air dash; cancels Roll & Attack cleanly)
-	if has_dash and _dash_cooldown_timer == 0.0 and _can_spend(dash_stamina_cost) and Input.is_action_just_pressed("dash"):
-		if is_on_floor() or _can_air_dash:
-			if not is_on_floor():
-				_can_air_dash = false
+	# Trigger Dash (ground or limited mid-air dashes; cancels Roll & Attack cleanly)
+	if _buffer_dash > 0.0 and has_dash and _dash_cooldown_timer == 0.0 and _can_spend(dash_stamina_cost):
+		var grounded := is_on_floor()
+		if grounded or _air_dashes_left > 0:
+			_buffer_dash = 0.0
+			if not grounded:
+				_air_dashes_left -= 1
 			_cancel_roll_if_active()
-			_cancel_attack()
+			_cancel_attack(true)
 			_set_low_hitbox(false)
 			_spend_stamina(dash_stamina_cost)
 			_dash_direction = _facing
 			_dash_timer = dash_duration
 			_dash_cooldown_timer = dash_cooldown
 			velocity = Vector2(_dash_direction * dash_speed, 0.0)
+			_on_dash_started()
 			move_and_slide()
 			_update_visual_state()
 			return
@@ -204,109 +272,198 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	# Trigger Roll (grounded only, brief i-frames + low hitbox; cancels Attack cleanly)
-	if has_roll and is_on_floor() and _roll_timer == 0.0 and _roll_cooldown_timer == 0.0 and _can_spend(roll_stamina_cost) and Input.is_action_just_pressed("roll"):
-		_cancel_attack()
+	if _buffer_roll > 0.0 and has_roll and is_on_floor() and _roll_timer == 0.0 and _roll_cooldown_timer == 0.0 and _can_spend(roll_stamina_cost):
+		_buffer_roll = 0.0
+		_cancel_attack(true)
 		_spend_stamina(roll_stamina_cost)
 		_roll_direction = _facing
 		_roll_timer = roll_duration
 		_roll_cooldown_timer = roll_cooldown
 		is_invulnerable = true
 		_set_low_hitbox(true)
+		_on_roll_started()
 
-	var is_crouching := false
 	if _roll_timer > 0.0:
 		_roll_timer = maxf(_roll_timer - delta, 0.0)
 		velocity.x = _roll_direction * roll_speed
 		if _roll_timer == 0.0:
 			is_invulnerable = false
-			is_crouching = is_on_floor() and Input.is_action_pressed("crouch")
-			_set_low_hitbox(is_crouching)
+			var still_crouched := is_on_floor() and Input.is_action_pressed("crouch")
+			_set_low_hitbox(still_crouched)
 	else:
-		is_crouching = is_on_floor() and Input.is_action_pressed("crouch")
-		_set_low_hitbox(is_crouching)
-		var target_speed := speed * crouch_speed_multiplier if is_crouching else speed
-		var rate := acceleration if direction != 0.0 else deceleration
-		velocity.x = move_toward(velocity.x, direction * target_speed, rate * delta)
+		var want_crouch := is_on_floor() and Input.is_action_pressed("crouch")
+		if want_crouch:
+			_set_low_hitbox(true)
+		elif _is_low_hitbox:
+			_set_low_hitbox(false)
 
-	# Jump & Double Jump (reuses "jump"; cancels Roll cleanly)
-	if _jump_buffer_timer > 0.0:
-		if _coyote_timer > 0.0:
+	# Jump (coyote + buffered; double jump intentionally absent)
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+		if not _is_low_hitbox or _can_stand_up():
 			_cancel_roll_if_active()
 			velocity.y = jump_velocity
 			_coyote_timer = 0.0
 			_jump_buffer_timer = 0.0
 			_set_low_hitbox(false)
-		elif has_double_jump and _air_jumps_left > 0:
-			_cancel_roll_if_active()
-			velocity.y = double_jump_velocity
-			_air_jumps_left -= 1
-			_jump_buffer_timer = 0.0
-			_set_low_hitbox(false)
+			_on_jumped()
 
 	if Input.is_action_just_released("jump") and velocity.y < 0.0:
 		velocity.y *= jump_cut
 
+	# Horizontal control (crouch slow, attack locks: windup brakes, active keeps lunge)
+	if _roll_timer <= 0.0:
+		if _attack_state == AttackState.WINDUP:
+			velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
+		elif _attack_state == AttackState.ACTIVE:
+			pass
+		else:
+			var target_speed := speed * crouch_speed_multiplier if _is_low_hitbox else speed
+			var rate := acceleration if direction != 0.0 else deceleration
+			velocity.x = move_toward(velocity.x, direction * target_speed, rate * delta)
+
 	_update_attack(delta)
 	move_and_slide()
+	if is_on_floor() and not _was_on_floor:
+		_on_landed()
+	_was_on_floor = is_on_floor()
 	_update_visual_state()
 
+# --- Attacks -----------------------------------------------------------------
+
 func _update_attack(delta: float) -> void:
-	if _attack_state == AttackState.NONE:
-		if _roll_timer > 0.0:
-			return
-		if Input.is_action_just_pressed("light_attack"):
-			if _can_spend(light_stamina_cost):
-				_spend_stamina(light_stamina_cost)
-				_start_attack(light_damage, light_knockback, light_windup, light_active, light_cooldown, Color(1.0, 0.9, 0.25), false)
-		elif Input.is_action_just_pressed("heavy_attack"):
-			if _can_spend(heavy_stamina_cost):
-				_spend_stamina(heavy_stamina_cost)
-				_start_attack(heavy_damage, heavy_knockback, heavy_windup, heavy_active, heavy_cooldown, Color(1.0, 0.4, 0.2), true)
+	if _roll_timer > 0.0 or _dash_timer > 0.0:
 		return
-
-	_attack_timer = maxf(_attack_timer - delta, 0.0)
-	if _attack_timer <= 0.0:
-		match _attack_state:
-			AttackState.WINDUP:
+	match _attack_state:
+		AttackState.NONE:
+			if _combo_window_timer > 0.0:
+				_combo_window_timer = maxf(_combo_window_timer - delta, 0.0)
+				if _combo_window_timer <= 0.0:
+					_combo_index = -1
+			if _buffer_light > 0.0:
+				_try_start_light()
+			elif _buffer_heavy > 0.0:
+				_try_start_heavy()
+		AttackState.WINDUP:
+			_attack_timer = maxf(_attack_timer - delta, 0.0)
+			if _attack_timer <= 0.0:
 				_enter_attack_active()
-			AttackState.ACTIVE:
+		AttackState.ACTIVE:
+			_attack_timer = maxf(_attack_timer - delta, 0.0)
+			for body in attack_hitbox.get_overlapping_bodies():
+				_try_hit(body as Node2D)
+			if _attack_timer <= 0.0:
 				_enter_attack_cooldown()
-			AttackState.COOLDOWN:
+		AttackState.COOLDOWN:
+			if _combo_window_timer > 0.0 and _attack_kind == AttackKind.LIGHT:
+				_combo_window_timer = maxf(_combo_window_timer - delta, 0.0)
+			if _attack_kind == AttackKind.LIGHT and _buffer_light > 0.0 and _combo_index >= 0 and _combo_index < 2:
+				if _try_start_light():
+					return
+			if _buffer_heavy > 0.0 and _try_start_heavy():
+				return
+			_attack_timer = maxf(_attack_timer - delta, 0.0)
+			if _attack_timer <= 0.0:
 				_enter_attack_none()
-	if _attack_state == AttackState.ACTIVE:
-		for body in attack_hitbox.get_overlapping_bodies():
-			_try_hit(body as Node2D)
 
-func _start_attack(dmg: int, knockback: float, windup: float, active: float, cooldown: float, swing_color: Color, is_heavy: bool) -> void:
+func _try_start_light() -> bool:
+	if _roll_timer > 0.0 or _dash_timer > 0.0:
+		return false
+	if not _can_spend(light_stamina_cost):
+		_buffer_light = 0.0
+		return false
+	_buffer_light = 0.0
+	_spend_stamina(light_stamina_cost)
+	if not is_on_floor():
+		_combo_index = -1
+		_combo_window_timer = 0.0
+		var dir := AttackDir.DOWN if air_down_attack_enabled and Input.is_action_pressed("crouch") else AttackDir.HORIZONTAL
+		var dmg := air_down_attack_damage if dir == AttackDir.DOWN else air_attack_damage
+		var kb := air_down_attack_knockback if dir == AttackDir.DOWN else air_attack_knockback
+		_start_attack(AttackKind.LIGHT, dir, dmg, kb, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 54.0, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.04, -1)
+		return true
+	var idx := 0
+	if _combo_index >= 0 and _combo_index < 2 and _combo_window_timer > 0.0:
+		idx = _combo_index + 1
+	_start_attack(
+		AttackKind.LIGHT, AttackDir.HORIZONTAL,
+		_ci(light_damage_combo, idx), _cf(light_knockback_combo, idx),
+		_cf(light_windup_combo, idx), _cf(light_active_combo, idx), _cf(light_cooldown_combo, idx),
+		_cf(light_reach_combo, idx), _cf(light_hitstop_combo, idx), _cf(light_shake_combo, idx),
+		Color(1.0, 0.9, 0.25), _cf(light_lunge_combo, idx), 0.0, idx
+	)
+	return true
+
+func _try_start_heavy() -> bool:
+	if _roll_timer > 0.0 or _dash_timer > 0.0:
+		return false
+	if not _can_spend(heavy_stamina_cost):
+		_buffer_heavy = 0.0
+		return false
+	_buffer_heavy = 0.0
+	_spend_stamina(heavy_stamina_cost)
+	_combo_index = -1
+	_combo_window_timer = 0.0
+	_start_attack(AttackKind.HEAVY, AttackDir.HORIZONTAL, heavy_damage, heavy_knockback, heavy_windup, heavy_active, heavy_cooldown, heavy_reach, heavy_hitstop, heavy_shake, Color(1.0, 0.4, 0.2), heavy_lunge, 0.0, -1)
+	return true
+
+func _start_attack(kind: AttackKind, dir: AttackDir, dmg: int, kb: float, windup: float, active: float, cooldown: float, reach: float, hitstop: float, shake: float, swing_color: Color, lunge: float, windup_pose: float, combo_idx: int) -> void:
+	_attack_kind = kind
+	_attack_dir = dir
 	_attack_damage = dmg
-	_attack_knockback = knockback
+	_attack_knockback = kb
 	_attack_active_time = active
 	_attack_cooldown_time = cooldown
+	_attack_hitstop = hitstop
+	_attack_shake = shake
 	_attack_color = swing_color
-	_attack_is_heavy = is_heavy
+	_attack_is_heavy = kind == AttackKind.HEAVY
+	_attack_reach = reach
+	_attack_lunge = lunge
 	_attack_facing = _facing
+	_combo_index = combo_idx
+	_combo_window_timer = 0.0
 	_hit_bodies.clear()
 	attack_pivot.scale.x = _attack_facing
-
+	_apply_attack_geometry()
 	if windup > 0.0:
 		_attack_state = AttackState.WINDUP
 		_attack_timer = windup
 		attack_shape.set_deferred("disabled", true)
+		if _attack_is_heavy:
+			visual.set_pose(Vector2(0.86, 1.12), Vector2(0.0, -3.0))
 		_show_swing_visual(swing_color, true)
 	else:
+		if windup_pose > 0.0:
+			visual.set_pose(Vector2(0.92, 1.06), Vector2(0.0, 0.0))
 		_enter_attack_active()
+
+func _apply_attack_geometry() -> void:
+	var rect := attack_shape.shape as RectangleShape2D
+	if rect != null:
+		rect.size = Vector2(72, 48) if _attack_is_heavy else Vector2(60, 42)
+		if _attack_dir == AttackDir.DOWN:
+			rect.size = Vector2(64, 46)
+			attack_shape.position = Vector2(0.0, 52.0)
+		else:
+			attack_shape.position = Vector2(_attack_reach, 0.0)
 
 func _enter_attack_active() -> void:
 	_attack_state = AttackState.ACTIVE
 	_attack_timer = _attack_active_time
 	attack_shape.set_deferred("disabled", false)
 	_show_swing_visual(_attack_color, false)
+	visual.set_pose()
+	if _attack_lunge > 0.0 and _attack_dir == AttackDir.HORIZONTAL:
+		velocity.x = _attack_facing * _attack_lunge
 
 func _enter_attack_cooldown() -> void:
 	_attack_state = AttackState.COOLDOWN
 	_attack_timer = _attack_cooldown_time
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
+	visual.set_pose()
+	if _attack_kind == AttackKind.LIGHT and _attack_dir == AttackDir.HORIZONTAL:
+		_combo_window_timer = combo_reset_window
 
 func _enter_attack_none() -> void:
 	_attack_state = AttackState.NONE
@@ -314,35 +471,42 @@ func _enter_attack_none() -> void:
 	_hit_bodies.clear()
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
+	visual.set_pose()
 
-func _cancel_attack() -> void:
-	if _attack_state == AttackState.NONE:
-		return
-	_attack_state = AttackState.NONE
+func _cancel_attack(reset_combo := true) -> void:
+	if reset_combo:
+		_combo_index = -1
+		_combo_window_timer = 0.0
 	_attack_timer = 0.0
 	_hit_bodies.clear()
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
+	if _attack_state != AttackState.NONE:
+		_attack_state = AttackState.NONE
+		visual.set_pose()
 
 func _show_swing_visual(color: Color, windup: bool) -> void:
 	attack_visual.visible = true
 	if _swing_tween != null and _swing_tween.is_valid():
 		_swing_tween.kill()
+	attack_visual.rotation_degrees = 90.0 if _attack_dir == AttackDir.DOWN else 0.0
+	var reach_scale := Vector2(maxf(_attack_reach / 54.0, 0.6), 1.0)
 	if windup:
 		attack_visual.modulate = Color(color.r, color.g, color.b, 0.45)
-		attack_visual.scale = Vector2(0.55, 0.8)
+		attack_visual.scale = reach_scale * Vector2(0.6, 0.75)
 	else:
 		attack_visual.modulate = color
-		attack_visual.scale = Vector2(0.8, 0.9)
+		attack_visual.scale = reach_scale * Vector2(0.82, 0.92)
 		_swing_tween = create_tween()
 		_swing_tween.set_ignore_time_scale(true)
-		_swing_tween.tween_property(attack_visual, "scale", Vector2(1.12, 1.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_swing_tween.tween_property(attack_visual, "scale", reach_scale * Vector2(1.12, 1.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _hide_swing_visual() -> void:
 	if _swing_tween != null and _swing_tween.is_valid():
 		_swing_tween.kill()
 	attack_visual.visible = false
 	attack_visual.scale = Vector2.ONE
+	attack_visual.rotation = 0.0
 	attack_visual.modulate = Color.WHITE
 
 func _on_attack_hitbox_body_entered(body: Node2D) -> void:
@@ -356,25 +520,57 @@ func _try_hit(body: Node2D) -> void:
 	if not body.has_method("take_damage"):
 		return
 	_hit_bodies.append(body)
-	var result: Variant = body.call("take_damage", _attack_damage, _attack_facing * _attack_knockback)
+	var result: Variant = body.call("take_damage", _attack_damage, _attack_facing * _attack_knockback, _attack_is_heavy)
 	if result is bool and result:
-		_on_attack_landed()
+		_on_attack_landed(body)
 
-func _on_attack_landed() -> void:
-	var stop_time := hitstop_heavy if _attack_is_heavy else hitstop_light
+func _on_attack_landed(body: Node2D) -> void:
+	var stop_time := _attack_hitstop
 	if stop_time > 0.0:
 		SceneTransition.hit_stop(stop_time, hitstop_slow)
-	var shake := hit_shake_heavy if _attack_is_heavy else hit_shake_light
-	camera.add_trauma(shake)
+	camera.add_trauma(_attack_shake)
+	if _attack_dir == AttackDir.DOWN and _attack_kind == AttackKind.LIGHT:
+		_do_pogo(body)
 
-func take_damage(amount: int, knockback: Vector2) -> bool:
+func _do_pogo(body: Node2D) -> void:
+	if body != null and is_instance_valid(body) and body.has_method("on_pogo"):
+		body.call("on_pogo")
+	if pogo_bounce_enabled:
+		velocity.y = pogo_bounce_velocity
+		_coyote_timer = 0.0
+		if pogo_resets_air_dash:
+			_air_dashes_left = air_dashes_per_airtime
+		camera.add_trauma(pogo_shake)
+
+func is_attack_active() -> bool:
+	return _attack_state == AttackState.ACTIVE
+
+func get_attack_rect_global() -> Rect2:
+	if _attack_state != AttackState.ACTIVE:
+		return Rect2()
+	var rect := attack_shape.shape as RectangleShape2D
+	if rect == null:
+		return Rect2()
+	var center := attack_hitbox.to_global(attack_shape.position)
+	return Rect2(center - rect.size * 0.5, rect.size)
+
+func get_combo_index() -> int:
+	return _combo_index
+
+# --- Damage ------------------------------------------------------------------
+
+func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 	if amount <= 0 or _is_dead or SceneTransition.is_busy():
 		return false
 	if is_invulnerable or _hurt_invuln_timer > 0.0:
 		return false
-	_cancel_attack()
+	if dark_power and amount >= hp and (has_blessing or GameState.has_blessing):
+		_trigger_blessing_break(knockback)
+		return true
+	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = hurt_stun_duration
 	_hurt_invuln_timer = hurt_invulnerability
@@ -392,12 +588,40 @@ func take_damage(amount: int, knockback: Vector2) -> bool:
 		_update_visual_state()
 	return true
 
+func _trigger_blessing_break(knockback: Vector2) -> void:
+	has_blessing = false
+	GameState.consume_blessing()
+	_cancel_attack(true)
+	_cancel_roll_if_active()
+	_cancel_dash_if_active()
+	_clear_buffers()
+	_hurt_stun_timer = hurt_stun_duration
+	_hurt_invuln_timer = maxf(hurt_invulnerability, blessing_break_invulnerability)
+	_hurt_flash_timer = maxf(hurt_flash_duration, 0.22)
+	visual.set_flash(true)
+	velocity = knockback
+	camera.add_trauma(0.65)
+	_set_hp(1)
+	blessing_broken.emit()
+	_update_visual_state()
+
+func heal(amount: int) -> void:
+	if _is_dead or amount <= 0:
+		return
+	_set_hp(hp + amount)
+
+func restore_stamina(amount: float) -> void:
+	if _is_dead or amount <= 0.0:
+		return
+	_change_stamina(stamina + amount)
+
 func begin_transition() -> void:
 	if _is_dead:
 		return
-	_cancel_attack()
+	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_clear_buffers()
 	_set_low_hitbox(false)
 	_jump_buffer_timer = 0.0
 	velocity.x = 0.0
@@ -413,9 +637,10 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
-	_cancel_attack()
+	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = 0.0
 	visual.set_flash(false)
@@ -435,6 +660,13 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y += gravity * delta
 
 func _tick_status_timers(delta: float) -> void:
+	_dash_cooldown_timer = maxf(_dash_cooldown_timer - delta, 0.0)
+	_roll_cooldown_timer = maxf(_roll_cooldown_timer - delta, 0.0)
+	_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
+	_buffer_light = maxf(_buffer_light - delta, 0.0)
+	_buffer_heavy = maxf(_buffer_heavy - delta, 0.0)
+	_buffer_dash = maxf(_buffer_dash - delta, 0.0)
+	_buffer_roll = maxf(_buffer_roll - delta, 0.0)
 	if _hurt_invuln_timer > 0.0:
 		_hurt_invuln_timer = maxf(_hurt_invuln_timer - delta, 0.0)
 	if _hurt_flash_timer > 0.0:
@@ -458,6 +690,11 @@ func _update_visual_state() -> void:
 		var blink := maxf(hurt_blink_interval, 0.01)
 		alpha = 0.45 if fmod(_hurt_invuln_timer, blink * 2.0) < blink else 1.0
 	visual.set_alpha(alpha)
+	var ratio := clampf(_dash_cooldown_timer / maxf(dash_cooldown, 0.001), 0.0, 1.0) if has_dash else 0.0
+	if _last_dash_ratio > 0.0 and ratio <= 0.0:
+		visual.play_dash_ready_pulse()
+	visual.set_dash_cooldown_ratio(ratio)
+	_last_dash_ratio = ratio
 
 func _sync_facing_visuals() -> void:
 	visual.set_facing(_facing)
@@ -488,6 +725,12 @@ func _spend_stamina(cost: float) -> void:
 	_change_stamina(stamina - cost)
 	_stamina_regen_timer = stamina_regen_delay
 
+func _clear_buffers() -> void:
+	_buffer_light = 0.0
+	_buffer_heavy = 0.0
+	_buffer_dash = 0.0
+	_buffer_roll = 0.0
+
 func _cancel_roll_if_active() -> void:
 	if _roll_timer > 0.0:
 		_roll_timer = 0.0
@@ -496,17 +739,60 @@ func _cancel_roll_if_active() -> void:
 func _cancel_dash_if_active() -> void:
 	_dash_timer = 0.0
 
+func _can_stand_up() -> bool:
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return true
+	var query := PhysicsShapeQueryParameters2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(stand_size.x - 4.0, stand_size.y - 4.0)
+	query.shape = rect
+	query.transform = Transform2D(0.0, global_position + Vector2(0.0, -1.0))
+	query.collision_mask = crouch_ceiling_mask
+	var exclude: Array[RID] = [get_rid()]
+	query.exclude = exclude
+	return space.intersect_shape(query, 1).is_empty()
+
 func _set_low_hitbox(active: bool) -> void:
 	if active == _is_low_hitbox:
+		return
+	if not active and not _can_stand_up():
 		return
 	_is_low_hitbox = active
 	var rect := collision_shape.shape as RectangleShape2D
 	if rect == null:
 		return
 	if _is_low_hitbox:
-		rect.size = Vector2(48, 42)
-		collision_shape.position = Vector2(0, 21)
+		rect.size = crouch_size
+		collision_shape.position = Vector2(0.0, crouch_offset_y)
 	else:
-		rect.size = Vector2(48, 84)
-		collision_shape.position = Vector2(0, 0)
+		rect.size = stand_size
+		collision_shape.position = Vector2.ZERO
 	visual.set_placeholder_crouch(_is_low_hitbox)
+
+func is_low_hitbox() -> bool:
+	return _is_low_hitbox
+
+func _ci(arr: Array[int], idx: int) -> int:
+	if arr.is_empty():
+		return 1
+	return arr[clampi(idx, 0, arr.size() - 1)]
+
+func _cf(arr: Array[float], idx: int) -> float:
+	if arr.is_empty():
+		return 0.0
+	return arr[clampi(idx, 0, arr.size() - 1)]
+
+# --- VFX / audio hooks (filled in later phases) ------------------------------
+
+func _on_jumped() -> void:
+	pass
+
+func _on_landed() -> void:
+	pass
+
+func _on_dash_started() -> void:
+	pass
+
+func _on_roll_started() -> void:
+	pass

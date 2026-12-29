@@ -51,11 +51,12 @@ func _ready() -> void:
 func is_dead() -> bool:
 	return _dead
 
-func take_damage(amount: int, knockback_x: float) -> bool:
+## is_heavy marks heavy attacks so subclasses can apply a stronger stagger break.
+func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	if _dead or amount <= 0:
 		return false
 	hp = maxi(hp - amount, 0)
-	velocity.x = knockback_x * knockback_multiplier
+	velocity.x = knockback_x * knockback_multiplier * (1.25 if is_heavy else 1.0)
 	if flash_duration > 0.0:
 		_flash_timer = flash_duration
 		if _visual != null:

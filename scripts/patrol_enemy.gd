@@ -74,10 +74,10 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			pass
 
-func take_damage(amount: int, knockback_x: float) -> bool:
-	var applied := super.take_damage(amount, knockback_x)
+func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
+	var applied := super.take_damage(amount, knockback_x, is_heavy)
 	if applied and not _dead:
-		_enter_stagger()
+		_enter_stagger(is_heavy)
 	return applied
 
 func _die() -> void:
@@ -232,9 +232,9 @@ func _tick_recover(delta: float) -> void:
 		else:
 			_enter_idle()
 
-func _enter_stagger() -> void:
+func _enter_stagger(is_heavy := false) -> void:
 	_state = State.STAGGER
-	_state_timer = stagger_time
+	_state_timer = stagger_time * (1.8 if is_heavy else 1.0)
 	_reset_pose()
 	_disable_attack()
 
