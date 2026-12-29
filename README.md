@@ -2,57 +2,51 @@
 
 A dark, atmospheric 2D side-view action-platformer (**Mini-Vania**) built in **Godot 4.8**.
 
-A lone human journeys across a mythical world toward a sealed, decaying castle—searching to rescue someone behind a silent, monstrous guardian. Tight, responsive traversal and deliberate melee combat are the core focus, built as a compact, playable-start-to-finish experience.
+A lone human journeys across a mythical world toward a sealed, decaying castle—searching to rescue someone behind a silent, monstrous guardian. Tight traversal and deliberate melee combat are built greybox-first before art and audio.
 
-> **Note:** Story twists and detailed lore notes are kept out of this README to stay spoiler-free. See `GDD.md` for full design documentation and open questions.
-
----
-
-## Project Goals & Scope
-
-- **Genre:** 2D Side-View Action-Platformer / Mini-Vania
-- **Player Mode:** Single-Player
-- **Target Scope:** Approach + castle interior (6–8 interconnected areas/rooms), ability-gated progression, and 1 final boss
-- **Target Platform:** PC / Laptop (initial release planned on itch.io; Compatibility renderer kept ready for potential web export)
-- **Visual Direction:** **Hand-Drawn 2D Cutout / Bone Rig** (`Skeleton2D` + `AnimationPlayer`), currently in **greybox prototype** phase (colored rectangles first)
+> **Note:** This repository stays spoiler-free. See `GDD.md` for design specs and roadmap details.
 
 ---
 
 ## Controls
 
-All core and unlockable actions are mapped in **Project Settings → Input Map** :
-
-| Action | Key / Mouse Binding | Availability |
+| Action | Key / Mouse Binding | Notes |
 | --- | --- | --- |
-| Move Left | `A` / `Left Arrow` | Start |
-| Move Right | `D` / `Right Arrow` | Start |
-| Jump  | `Space` *(optional: `W` / `Up Arrow`)* | Start
-| Crouch | `S` / `Down Arrow` | Start |
-| Light Attack | `J` / `Left Mouse Button` | Start |
-| Heavy Attack | `K` / `Right Mouse Button` | Start |
-| Dash | `Shift` *(optional: `L`)* | Unlockable (horizontal burst, works mid-air) |
-| Roll | `C` *(optional: `Q`)* | Unlockable (grounded dodge with brief i-frames) |
+| Move Left / Right | `A` / `D` or `Left` / `Right` | Tight acceleration & deceleration |
+| Jump | `Space` *(optional: `W` / `Up`)* | Coyote time, jump buffer, variable height |
+| Crouch | `S` / `Down` | Lowers hitbox |
+| Light Attack | `J` / `Left Mouse Button` | Fast strike, light knockback |
+| Heavy Attack | `K` / `Right Mouse Button` | Brief wind-up, heavy knockback |
+| Dash | `Shift` / `L` | Unlockable; ground or 1 mid-air burst |
+| Roll | `C` / `Q` | Unlockable; grounded dodge with brief i-frames |
 
 ---
 
 ## Tech Stack
-
-- **Game Engine:** Godot 4.8 (GDScript, **Compatibility** renderer)
+- **Engine:** Godot 4.8 (GDScript, **Compatibility** renderer, `1920 × 1080` / 3× scale)
 - **Version Control:** Git + GitHub / GitHub Desktop
-- **Art Tools (Phase 4):** Krita (layered limb painting) + Godot 4.8 `Skeleton2D` / `Bone2D` / `AnimationPlayer` *(optional: Inkscape for vector linework)*
-- **Audio Tools (Phase 4):** Audacity + SFX/Foley packs; Waveform Free / LMMS / Bosca Ceoil Blue
+- **Art (Phase 4):** Krita + Godot `Skeleton2D` / `Bone2D` / `AnimationPlayer`
+- **Audio (Phase 4):** Audacity + Foley/SFX; Waveform Free / LMMS / Bosca Ceoil Blue
 
 ---
 
 ## Project Structure
-
 ```text
 .
-├── assets/          # Sprites, rigs, tilesets, fonts, audio (Phase 4)
-├── scenes/          # Godot scenes (.tscn) — player, enemies, areas/rooms, UI
-├── scripts/         # GDScript files (.gd)
-├── GDD.md           # Game Design Document (scope, mechanics, narrative notes)
-├── project.godot    # Godot project settings & Input Map
-├── .gitattributes   # Consistent line endings across platforms
-├── .gitignore       # Ignores local cache (.godot/) and build artifacts
+├── assets/          # Greybox tile assets (white_48.png, greybox_tileset.tres); final art in Phase 4
+├── scenes/          # player, dummy_enemy, trap_hazard, doorway, scroll_test, castle_gate, test_room
+├── scripts/         # player.gd, dummy_enemy.gd, trap_hazard.gd, doorway.gd, room_setup.gd, scene_transition.gd
+├── GDD.md           # Spoiler-free Game Design Document & checklist
+├── project.godot    # Project settings, physics layers & Input Map
 └── README.md
+```
+
+---
+
+## Roadmap
+- [x] **Phase 1: Foundation** — Godot 4.8, Git repo, Input Map, Bone Rig & boss stutter approach locked
+- [x] **Phase 2: Core Greybox** — 1080p scale, camera, crouch/dash/roll, `TileMapLayer` brush, `trap_hazard`, two-room transition
+- [x] **Phase 2B: Combat Pass** — Physics layers, `AttackPivot`, Light/Heavy hitboxes, `dummy_enemy`
+- [ ] **Phase 3A: World & Progression** — 6–8 room map, ability/item gates
+- [ ] **Phase 3B: Enemies & Boss** — 3 enemy types (contact damage & per-enemy knockback), final boss *(Feb 6, 2027)*
+- [ ] **Phase 4: Art, Audio & Release** — Castle kit, Krita rigs, audio, playtest, itch.io V1 *(Mar 6, 2027)*
