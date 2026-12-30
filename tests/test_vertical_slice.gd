@@ -96,6 +96,9 @@ func _run() -> void:
 	_check(patrol_attack.collision_layer == 16 and patrol_attack.collision_mask == 2, "patrol attack hitbox layers")
 	var shape: CollisionShape2D = patrol.get_node("AttackHitbox/CollisionShape2D")
 	_check(shape.disabled and not patrol_attack.monitoring, "patrol attack window starts off")
+	var arc_hitbox: Area2D = patrol.get_node("ArcHitbox")
+	var arc_visual: Line2D = patrol.get_node("ArcVisual")
+	_check(arc_hitbox.collision_layer == 16 and arc_hitbox.collision_mask == 2 and not arc_hitbox.monitoring, "patrol arc hitbox layers and starts off")
 	var patrol_hp := patrol.hp
 	patrol._enter_telegraph()
 	patrol.velocity.x = 0.0
@@ -106,26 +109,112 @@ func _run() -> void:
 	_check(not patrol_attack.monitoring, "stagger keeps attack window off")
 	var player_front := player.light_reach_combo[0] + 30.0
 	var patrol_front := shape.position.x + (shape.shape as RectangleShape2D).size.x * 0.5
-	_check(player_front - patrol_front >= 30.0, "player front reach beats patrol reach by 30+ px (%s vs %s)" % [player_front, patrol_front])
-	_check((shape.shape as RectangleShape2D).size.y >= 200.0 and shape.position.y < -50.0, "patrol attack hitbox covers jumping players")
+	_check(player_front - patrol_front >= 20.0, "player front reach beats patrol normal front reach by 20+ px (%s vs %s)" % [player_front, patrol_front])
+	_check((shape.shape as RectangleShape2D).size.y <= 60.0, "patrol normal front attack is no longer a tall anti-jump box")
+	var patrol_visual: Node2D = patrol.get_node("AttackHitbox/Visual")
+	var patrol_visual_rect := patrol_visual.get_node("ColorRect") as ColorRect
+	var shape_rect := Rect2(shape.position - (shape.shape as RectangleShape2D).size * 0.5, (shape.shape as RectangleShape2D).size)
+	var visual_rect := Rect2(patrol_visual.position + patrol_visual_rect.position, patrol_visual_rect.size)
+	_check(shape_rect.position.distance_to(visual_rect.position) <= 0.5 and shape_rect.size.distance_to(visual_rect.size) <= 0.5, "patrol front visible swing matches hitbox exactly")
+	_check(is_equal_approx(patrol.attack_range, 78.0) and is_equal_approx(patrol.attack_vertical_range, 142.5), "patrol front attack decision range reduced ~25%")
+	_check(is_equal_approx(patrol.anti_jump_range, 112.5) and is_equal_approx(patrol.anti_jump_max_height, 210.0), "patrol anti-jump decision range reduced ~25%")
+	_check(is_equal_approx(patrol.arc_radius, 66.0) and is_equal_approx(patrol.arc_thickness, 13.5) and is_equal_approx(arc_visual.width, 13.5) and patrol.arc_pivot.is_equal_approx(Vector2(0.0, -13.5)), "patrol arc visible/hitbox geometry reduced ~25%")
+	_check(not patrol._should_use_anti_jump(), "patrol does not use anti-jump on a grounded player")
+	# Front swing still reaches a player standing next to Patrol.
+	patrol.set_physics_process(false)
+	patrol.global_position = Vector2(250, -42)
+	patrol.velocity = Vector2.ZERO
+	patrol.contact_damage = 0
+	player.global_position = patrol.global_position + Vector2(48.0, 0.0)
+	player.velocity = Vector2.ZERO
 	player.is_invulnerable = false
 	player._hurt_invuln_timer = 0.0
 	player._hurt_stun_timer = 0.0
-	player.global_position = patrol.global_position + Vector2(70.0, -140.0)
-	player.velocity = Vector2.ZERO
+	player._set_hp(player.max_hp)
+	patrol._player = player
 	patrol._facing = 1.0
 	patrol._sync_facing()
+	patrol._attack_type = PatrolEnemy.AttackType.FRONT
 	patrol._enter_attack()
-	var jump_hp := player.hp
-	for i in 5:
+	patrol.set_physics_process(true)
+	var adjacent_hp := player.hp
+	var adjacent_guard := 0
+	while player.hp == adjacent_hp and adjacent_guard < 20:
 		await get_tree().physics_frame
-	_check(player.hp < jump_hp, "patrol attack hits a player jumping over it")
+		adjacent_guard += 1
+	_check(player.hp < adjacent_hp, "patrol front swing still hits a player standing next to it")
 	SceneTransition.cancel_hitstop()
+	patrol.set_physics_process(false)
+	# Anti-jump arc: 0.35 s wind-up, curved sweep from front to overhead, hitbox follows visual points.
+	player.is_invulnerable = false
+	player._hurt_invuln_timer = 0.0
+	player._hurt_stun_timer = 0.0
+	player.global_position = patrol.global_position + Vector2(50.0, -110.0)
+	player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	player.set_physics_process(false)
+	patrol._player = player
+	patrol._facing = 1.0
+	patrol._sync_facing()
+	_check(not player.is_on_floor() and patrol._should_use_anti_jump(), "patrol anti-jump triggers only when player is airborne near/above")
+	patrol._enter_telegraph(PatrolEnemy.AttackType.ANTI_JUMP)
+	_check(patrol._attack_type == PatrolEnemy.AttackType.ANTI_JUMP and is_equal_approx(patrol._state_timer, 0.35), "patrol anti-jump wind-up is about 0.35 s")
+	_check(arc_visual.visible and arc_visual.points.size() >= 5, "patrol anti-jump has a visible arc wind-up")
+	var jump_hp := player.hp
+	patrol.set_physics_process(true)
+	var guard_arc := 0
+	while patrol._state != PatrolEnemy.State.ATTACK and guard_arc < 45:
+		await get_tree().physics_frame
+		guard_arc += 1
+	_check(patrol._state == PatrolEnemy.State.ATTACK, "patrol anti-jump enters active sweep after wind-up")
+	_check(arc_visual.visible and not patrol._attack_visual.visible, "patrol anti-jump uses only the arc visual")
+	var first_arc_y := 0.0
+	var last_arc_y := 0.0
+	var arc_geometry_ok := true
+	var arc_hitbox_synced := true
+	var sweep_frames := 0
+	while patrol._state == PatrolEnemy.State.ATTACK and sweep_frames < 40:
+		var pts := arc_visual.points
+		var sum_y := 0.0
+		for i in pts.size():
+			var rel := pts[i] - patrol.arc_pivot
+			if absf(rel.length() - patrol.arc_radius) > 0.5:
+				arc_geometry_ok = false
+			sum_y += pts[i].y
+			if i < patrol._arc_shapes.size() and not patrol._arc_shapes[i].position.is_equal_approx(pts[i]):
+				arc_hitbox_synced = false
+		var avg_y := sum_y / float(pts.size())
+		if sweep_frames == 0:
+			first_arc_y = avg_y
+		last_arc_y = avg_y
+		await get_tree().physics_frame
+		sweep_frames += 1
+	_check(arc_geometry_ok, "patrol anti-jump visual points lie on the arc")
+	_check(arc_hitbox_synced, "patrol anti-jump hitbox follows the visible arc points exactly")
+	_check(last_arc_y < first_arc_y - 20.0, "patrol anti-jump arc sweeps upward over its head (%.1f -> %.1f)" % [first_arc_y, last_arc_y])
+	_check(not arc_visual.visible, "patrol anti-jump arc hides when the sweep ends")
+	_check(player.hp < jump_hp, "patrol anti-jump arc hits a player jumping near/above it")
+	SceneTransition.cancel_hitstop()
+	# Dashing away during the wind-up escapes the arc.
+	player._hurt_invuln_timer = 0.0
+	player._hurt_stun_timer = 0.0
+	player._set_hp(player.max_hp)
+	player.global_position = patrol.global_position + Vector2(50.0, -110.0)
+	patrol._enter_telegraph(PatrolEnemy.AttackType.ANTI_JUMP)
+	for i in 4:
+		await get_tree().physics_frame
+	player.global_position = patrol.global_position + Vector2(260.0, -110.0)
+	guard_arc = 0
+	while patrol._state != PatrolEnemy.State.RECOVER and patrol._state != PatrolEnemy.State.CHASE and patrol._state != PatrolEnemy.State.IDLE and guard_arc < 80:
+		await get_tree().physics_frame
+		guard_arc += 1
+	_check(player.hp == player.max_hp, "patrol anti-jump arc can be escaped by dashing away")
+	player.set_physics_process(true)
 	patrol.take_damage(99, 0.0)
 	await get_tree().physics_frame
 	_check(patrol.is_dead() and patrol._state == PatrolEnemy.State.DEAD, "patrol dies")
 	_check(not patrol._visual.visible, "dead patrol hidden")
-	_check(not patrol_attack.monitoring, "dead patrol attack window off")
+	_check(not patrol_attack.monitoring and not arc_hitbox.monitoring, "dead patrol attack windows off")
 
 	# --- Trap / hazard contract ---
 	var trap: Area2D = load("res://scenes/trap_hazard.tscn").instantiate()
@@ -165,7 +254,9 @@ func _run() -> void:
 	_check(is_equal_approx(p.roll_cooldown, 0.60) and is_equal_approx(p.dash_cooldown, 0.75), "roll 0.60s and dash 0.75s cooldowns exported")
 	_check(p.light_cooldown_combo == [0.25, 0.25, 0.40], "light combo cooldowns [0.25,0.25,0.40]")
 	_check(p.light_lunge_combo == [0.0, 0.0, 0.0] and is_zero_approx(p.heavy_lunge), "all light and heavy attack lunges are zero")
+	_check(p.light_reach_combo == [64.0, 68.0, 77.0] and is_equal_approx(p.heavy_reach, 70.0), "horizontal light/heavy reach reduced ~20% (new light 64/68/77, heavy 70)")
 	_check(p.visual.get_node_or_null("DashRim") == null and not p.visual.has_method("set_dash_cooldown_ratio") and not p.visual.has_method("play_dash_ready_pulse"), "dash cooldown indicator removed completely")
+	_check(p.attack_pivot.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.attack_hitbox.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.attack_visual.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.down_visual.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "attack visual nodes have physics interpolation off")
 
 	# 3-hit light combo: buffered chain waits out cooldown, zero forward lunge.
 	var combo_damages: Array[int] = []
@@ -210,6 +301,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 		guard += 1
 	_check(p.is_attack_active() and p._attack_kind == Player.AttackKind.HEAVY, "heavy becomes active after windup")
+	_check(_visual_matches_hitbox(p, p.attack_visual), "heavy visible swing matches hitbox exactly")
 	guard = 0
 	while p._attack_state != Player.AttackState.COOLDOWN and guard < 60:
 		await get_tree().physics_frame
@@ -225,19 +317,11 @@ func _run() -> void:
 		await get_tree().physics_frame
 		guard += 1
 
-	# Down-air visual points straight down on frame 1 (even right after a horizontal swing).
-	p.global_position = Vector2(-100, -240)
-	p.velocity = Vector2.ZERO
-	await get_tree().physics_frame
-	Input.action_press("crouch")
-	p._buffer_light = 0.2
-	for i in 6:
-		await get_tree().physics_frame
-		if p._attack_state != Player.AttackState.NONE:
-			break
-	Input.action_release("crouch")
-	_check(p._attack_dir == Player.AttackDir.DOWN and is_equal_approx(p.attack_visual.rotation_degrees, 90.0), "down air attack points straight down on frame 1")
-	p._cancel_attack(true)
+	# Down-air uses its own already-vertical visual, never rotated/tweened, even after a horizontal swing and facing left.
+	await _verify_down_air_visual_frames(p, 1.0)
+	await _verify_down_air_visual_frames(p, -1.0)
+	p._facing = 1.0
+	p._sync_facing_visuals()
 	await get_tree().physics_frame
 
 	# Dash never dodges; roll dodges ranged/weapon hits; contact hits through both.
@@ -1238,6 +1322,81 @@ func _run_phase_g_checks(p: Player) -> void:
 	_check(not get_tree().paused, "tree is unpaused after all system checks")
 	SceneTransition.cancel_hitstop()
 	GameState.reset_defaults()
+
+func _visual_matches_hitbox(p: Player, visual: Node2D) -> bool:
+	var rect_node := visual.get_node_or_null("ColorRect") as ColorRect
+	if rect_node == null or not p.is_attack_active():
+		return false
+	var a := visual.to_global(rect_node.position)
+	var b := visual.to_global(rect_node.position + rect_node.size)
+	var visual_rect := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+	var hit_rect := p.get_attack_rect_global()
+	return visual_rect.position.distance_to(hit_rect.position) <= 0.5 and visual_rect.size.distance_to(hit_rect.size) <= 0.5
+
+func _verify_down_air_visual_frames(p: Player, facing: float) -> void:
+	p._cancel_attack(true)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._light_cooldown_timer = 0.0
+	p._heavy_cooldown_timer = 0.0
+	p._combo_index = -1
+	p._combo_window_timer = 0.0
+	p.is_invulnerable = false
+	p._set_hp(p.max_hp)
+	p._facing = facing
+	p._sync_facing_visuals()
+	p.global_position = Vector2(-100, -240)
+	p.velocity = Vector2.ZERO
+	Input.action_release("crouch")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# Horizontal swing first, so the next down attack follows a horizontal pose.
+	p._buffer_light = 0.2
+	var guard := 0
+	while p._attack_state == Player.AttackState.NONE and guard < 20:
+		await get_tree().physics_frame
+		guard += 1
+	guard = 0
+	while not p.is_attack_active() and guard < 20:
+		await get_tree().physics_frame
+		guard += 1
+	_check(p._attack_dir == Player.AttackDir.HORIZONTAL and p.attack_visual.visible and not p.down_visual.visible, "horizontal attack shows only horizontal visual facing %s" % str(facing))
+	_check(_visual_matches_hitbox(p, p.attack_visual), "horizontal visible swing matches hitbox exactly facing %s" % str(facing))
+	p._cancel_attack(true)
+	await get_tree().physics_frame
+	p.global_position = Vector2(-100, -240)
+	p.velocity = Vector2.ZERO
+	Input.action_press("crouch")
+	p._buffer_light = 0.2
+	guard = 0
+	while p._attack_state == Player.AttackState.NONE and guard < 20:
+		await get_tree().physics_frame
+		guard += 1
+	Input.action_release("crouch")
+	_check(p._attack_dir == Player.AttackDir.DOWN and p.down_visual.visible and not p.attack_visual.visible, "down air attack shows only its own vertical visual facing %s" % str(facing))
+	var frames := 0
+	var angle_ok := true
+	var rect_ok := true
+	while p._attack_state != Player.AttackState.NONE and frames < 120:
+		if not is_zero_approx(p.down_visual.rotation) or not is_zero_approx(p.down_visual.rotation_degrees) or not p.down_visual.scale.is_equal_approx(Vector2.ONE):
+			angle_ok = false
+		if p.attack_visual.visible:
+			angle_ok = false
+		if p.is_attack_active():
+			if not p.down_visual.visible:
+				angle_ok = false
+			if not _visual_matches_hitbox(p, p.down_visual):
+				rect_ok = false
+		await get_tree().physics_frame
+		frames += 1
+	_check(angle_ok and frames > 2, "down air visual is never rotated/tweened through an angle facing %s (%s frames)" % [str(facing), str(frames)])
+	_check(rect_ok, "down air visible swing matches hitbox exactly facing %s" % str(facing))
+	p._cancel_attack(true)
+	p._light_cooldown_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	await get_tree().physics_frame
 
 func _check_attack_then_movement(p: Player, attack_facing: float, hold_action: String, use_roll: bool) -> void:
 	p._cancel_attack(true)

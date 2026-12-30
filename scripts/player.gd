@@ -57,7 +57,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export_group("Light Attack Combo")
 @export var light_damage_combo: Array[int] = [1, 1, 2]
 @export var light_knockback_combo: Array[float] = [450.0, 520.0, 760.0]
-@export var light_reach_combo: Array[float] = [88.0, 92.0, 104.0]
+@export var light_reach_combo: Array[float] = [64.0, 68.0, 77.0]
 @export var light_windup_combo: Array[float] = [0.0, 0.03, 0.05]
 @export var light_active_combo: Array[float] = [0.09, 0.09, 0.12]
 @export var light_cooldown_combo: Array[float] = [0.25, 0.25, 0.40]
@@ -73,7 +73,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var heavy_active := 0.15
 @export var heavy_cooldown := 0.60
 @export var heavy_lunge := 0.0
-@export var heavy_reach := 96.0
+@export var heavy_reach := 70.0
 @export var heavy_hitstop := 0.07
 @export var heavy_shake := 0.24
 
@@ -119,6 +119,7 @@ signal blessing_broken
 @onready var attack_hitbox: Area2D = $AttackPivot/Hitbox
 @onready var attack_shape: CollisionShape2D = $AttackPivot/Hitbox/CollisionShape2D
 @onready var attack_visual: Node2D = $AttackPivot/Hitbox/Visual
+@onready var down_visual: Node2D = $AttackPivot/Hitbox/DownVisual
 
 var hp: int = 0
 var is_invulnerable: bool = false
@@ -168,7 +169,6 @@ var _attack_lunge := 0.0
 var _combo_index := -1
 var _combo_window_timer := 0.0
 var _hit_bodies: Array[Node2D] = []
-var _swing_tween: Tween
 
 var _hurt_invuln_timer := 0.0
 var _hurt_stun_timer := 0.0
@@ -180,10 +180,16 @@ func _ready() -> void:
 	add_to_group("player")
 	attack_shape.disabled = true
 	attack_visual.visible = false
+	down_visual.visible = false
+	attack_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	attack_hitbox.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	attack_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	down_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if attack_shape.shape != null:
 		attack_shape.shape = attack_shape.shape.duplicate()
 	attack_hitbox.body_entered.connect(_on_attack_hitbox_body_entered)
 	attack_visual.reset_physics_interpolation()
+	down_visual.reset_physics_interpolation()
 	refresh_unlocks()
 
 	var saved_hp: int = SceneTransition.get_saved_hp()
@@ -486,7 +492,7 @@ func _apply_attack_geometry() -> void:
 	if rect != null:
 		rect.size = Vector2(72, 48) if _attack_is_heavy else Vector2(60, 42)
 		if _attack_dir == AttackDir.DOWN:
-			rect.size = Vector2(64, 46)
+			rect.size = Vector2(42, 60)
 			attack_shape.position = Vector2(0.0, 52.0)
 		else:
 			attack_shape.position = Vector2(_attack_reach, 0.0)
@@ -540,31 +546,34 @@ func _cancel_attack(reset_combo := true) -> void:
 		visual.set_pose()
 
 func _show_swing_visual(color: Color, windup: bool) -> void:
-	if _swing_tween != null and _swing_tween.is_valid():
-		_swing_tween.kill()
-	attack_visual.rotation_degrees = 90.0 if _attack_dir == AttackDir.DOWN else 0.0
-	var reach_scale := Vector2(maxf(_attack_reach / 54.0, 0.6), 1.0)
-	if windup:
-		attack_visual.modulate = Color(color.r, color.g, color.b, 0.45)
-		attack_visual.scale = reach_scale * Vector2(0.6, 0.75)
+	var is_down := _attack_dir == AttackDir.DOWN
+	attack_visual.visible = not is_down
+	down_visual.visible = is_down
+	var alpha := 0.45 if windup else 1.0
+	if is_down:
+		down_visual.modulate = Color(color.r, color.g, color.b, alpha)
+		down_visual.scale = Vector2.ONE
+		down_visual.rotation = 0.0
+		down_visual.reset_physics_interpolation()
 	else:
-		attack_visual.modulate = color
-		attack_visual.scale = reach_scale * Vector2(0.82, 0.92)
-		_swing_tween = create_tween()
-		_swing_tween.set_ignore_time_scale(true)
-		_swing_tween.tween_property(attack_visual, "scale", reach_scale * Vector2(1.12, 1.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		attack_visual.position = Vector2(_attack_reach, 0.0)
+		attack_visual.rotation = 0.0
+		attack_visual.scale = Vector2(1.2, 48.0 / 42.0) if _attack_is_heavy else Vector2.ONE
+		attack_visual.modulate = Color(color.r, color.g, color.b, alpha)
+		attack_visual.reset_physics_interpolation()
 	attack_pivot.reset_physics_interpolation()
-	attack_visual.reset_physics_interpolation()
-	attack_visual.visible = true
 
 func _hide_swing_visual() -> void:
-	if _swing_tween != null and _swing_tween.is_valid():
-		_swing_tween.kill()
 	attack_visual.visible = false
 	attack_visual.scale = Vector2.ONE
 	attack_visual.rotation = 0.0
 	attack_visual.modulate = Color.WHITE
 	attack_visual.reset_physics_interpolation()
+	down_visual.visible = false
+	down_visual.scale = Vector2.ONE
+	down_visual.rotation = 0.0
+	down_visual.modulate = Color.WHITE
+	down_visual.reset_physics_interpolation()
 
 func _on_attack_hitbox_body_entered(body: Node2D) -> void:
 	_try_hit(body)

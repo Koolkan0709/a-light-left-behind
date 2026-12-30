@@ -6,6 +6,7 @@ extends EnemyBase
 ## walls and ledges against world layer 1 before moving.
 
 enum State { IDLE, PATROL, CHASE, TELEGRAPH, ATTACK, RECOVER, STAGGER, DEAD }
+enum AttackType { FRONT, ANTI_JUMP }
 
 @export_group("Patrol")
 @export var patrol_speed := 110.0
@@ -18,8 +19,8 @@ enum State { IDLE, PATROL, CHASE, TELEGRAPH, ATTACK, RECOVER, STAGGER, DEAD }
 @export var detection_range := 460.0
 @export var lose_range := 620.0
 @export var detection_height := 210.0
-@export var attack_range := 104.0
-@export var attack_vertical_range := 190.0
+@export var attack_range := 78.0
+@export var attack_vertical_range := 142.5
 
 @export_group("Attack & Stagger")
 @export var telegraph_time := 0.38
@@ -32,9 +33,23 @@ enum State { IDLE, PATROL, CHASE, TELEGRAPH, ATTACK, RECOVER, STAGGER, DEAD }
 @export var stagger_time := 0.22
 @export var telegraph_tint := Color(1.0, 0.55, 0.3)
 
+@export_group("Anti-Jump Arc")
+@export var anti_jump_telegraph_time := 0.35
+@export var anti_jump_active_time := 0.24
+@export var anti_jump_range := 112.5
+@export var anti_jump_max_height := 210.0
+@export var anti_jump_below_tolerance := 24.0
+@export var arc_radius := 66.0
+@export var arc_pivot := Vector2(0.0, -13.5)
+@export var arc_span_degrees := 40.0
+@export var arc_thickness := 13.5
+@export var arc_points := 7
+
 @onready var _attack_hitbox: Area2D = $AttackHitbox
 @onready var _attack_shape: CollisionShape2D = $AttackHitbox/CollisionShape2D
 @onready var _attack_visual: Node2D = $AttackHitbox/Visual
+@onready var _arc_hitbox: Area2D = $ArcHitbox
+@onready var _arc_visual: Line2D = $ArcVisual
 
 var _state := State.IDLE
 var _state_timer := 0.0
@@ -42,12 +57,25 @@ var _facing := 1.0
 var _patrol_dir := 1.0
 var _hit_bodies: Array[Node2D] = []
 var _player: Player
+var _attack_type := AttackType.FRONT
+var _active_duration := 0.0
+var _arc_shapes: Array[CollisionShape2D] = []
 
 func _ready() -> void:
 	super._ready()
 	_facing = signf(start_facing) if not is_zero_approx(start_facing) else 1.0
 	_patrol_dir = _facing
 	_attack_visual.visible = false
+	_arc_visual.visible = false
+	_arc_visual.width = arc_thickness
+	for i in maxi(arc_points, 2):
+		var arc_shape := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = arc_thickness * 0.5
+		arc_shape.shape = circle
+		arc_shape.disabled = true
+		_arc_hitbox.add_child(arc_shape)
+		_arc_shapes.append(arc_shape)
 	_sync_facing()
 	_enter_idle()
 
@@ -155,8 +183,11 @@ func _tick_chase(delta: float) -> void:
 	if absf(dx) > 1.0:
 		_facing = signf(dx)
 		_sync_facing()
+	if _should_use_anti_jump():
+		_enter_telegraph(AttackType.ANTI_JUMP)
+		return
 	if dist <= attack_range and absf(dy) <= attack_vertical_range:
-		_enter_telegraph()
+		_enter_telegraph(AttackType.FRONT)
 		return
 	var dir := _facing
 	if _is_path_blocked(dir):
@@ -168,14 +199,17 @@ func _tick_chase(delta: float) -> void:
 	velocity.x = dir * chase_speed
 	move_and_slide()
 
-func _enter_telegraph() -> void:
+func _enter_telegraph(attack_type := AttackType.FRONT) -> void:
 	_state = State.TELEGRAPH
-	_state_timer = telegraph_time
+	_attack_type = attack_type
+	_state_timer = anti_jump_telegraph_time if attack_type == AttackType.ANTI_JUMP else telegraph_time
 	velocity.x = 0.0
 	_disable_attack()
 	if _visual != null:
 		_visual.set_tint(telegraph_tint)
 		_visual.set_pose(Vector2(1.12, 0.86), Vector2(0.0, 6.0))
+	if attack_type == AttackType.ANTI_JUMP:
+		_update_anti_jump_arc(0.0, 0.45)
 
 func _tick_telegraph(delta: float) -> void:
 	_apply_gravity(delta)
@@ -188,31 +222,48 @@ func _tick_telegraph(delta: float) -> void:
 	if absf(dx) > 1.0:
 		_facing = signf(dx)
 		_sync_facing()
+	if _attack_type == AttackType.ANTI_JUMP:
+		_update_anti_jump_arc(0.0, 0.45)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
 		_enter_attack()
 
 func _enter_attack() -> void:
 	_state = State.ATTACK
-	_state_timer = attack_active_time
 	_hit_bodies.clear()
 	if _visual != null:
 		_visual.set_tint(Color.WHITE)
 		_visual.set_pose()
-	var reach := 54.0 * _facing
-	_attack_shape.position.x = reach
-	_attack_visual.position.x = reach
-	_attack_visual.visible = true
-	_attack_shape.set_deferred("disabled", false)
-	_attack_hitbox.set_deferred("monitoring", true)
+	if _attack_type == AttackType.ANTI_JUMP:
+		_active_duration = anti_jump_active_time
+		_state_timer = _active_duration
+		_update_anti_jump_arc(0.0, 1.0)
+		for arc_shape in _arc_shapes:
+			arc_shape.set_deferred("disabled", false)
+		_arc_hitbox.set_deferred("monitoring", true)
+	else:
+		_active_duration = attack_active_time
+		_state_timer = _active_duration
+		var reach := 30.0 * _facing
+		_attack_shape.position.x = reach
+		_attack_visual.position.x = reach
+		_attack_visual.visible = true
+		_attack_shape.set_deferred("disabled", false)
+		_attack_hitbox.set_deferred("monitoring", true)
 
 func _tick_attack(delta: float) -> void:
 	_apply_gravity(delta)
-	velocity.x = _facing * lunge_speed
-	move_and_slide()
 	_state_timer -= delta
-	if _attack_hitbox.monitoring:
-		for body in _attack_hitbox.get_overlapping_bodies():
+	if _attack_type == AttackType.ANTI_JUMP:
+		velocity.x = move_toward(velocity.x, 0.0, knockback_friction * delta)
+		var progress := clampf(1.0 - _state_timer / maxf(_active_duration, 0.001), 0.0, 1.0)
+		_update_anti_jump_arc(progress, 1.0)
+	else:
+		velocity.x = _facing * lunge_speed
+	move_and_slide()
+	var active_hitbox := _arc_hitbox if _attack_type == AttackType.ANTI_JUMP else _attack_hitbox
+	if active_hitbox.monitoring:
+		for body in active_hitbox.get_overlapping_bodies():
 			if body == null or not is_instance_valid(body) or body in _hit_bodies:
 				continue
 			if not body.has_method("take_damage"):
@@ -257,6 +308,33 @@ func _tick_stagger(delta: float) -> void:
 func _has_valid_player() -> bool:
 	return _player != null and is_instance_valid(_player) and _player.is_alive()
 
+func _should_use_anti_jump() -> bool:
+	if not _has_valid_player() or _player.is_on_floor():
+		return false
+	var dx := _player.global_position.x - global_position.x
+	var dy := _player.global_position.y - global_position.y
+	if absf(dx) > anti_jump_range:
+		return false
+	return dy <= anti_jump_below_tolerance and dy >= -anti_jump_max_height
+
+func _update_anti_jump_arc(progress: float, alpha: float) -> void:
+	var start_angle := 0.0 if _facing > 0.0 else PI
+	var end_angle := -PI * 0.5 if _facing > 0.0 else PI * 1.5
+	var sweep_sign := signf(end_angle - start_angle)
+	var center_angle := lerpf(start_angle, end_angle, clampf(progress, 0.0, 1.0))
+	var half_span := deg_to_rad(arc_span_degrees) * 0.5
+	var points := PackedVector2Array()
+	var count := maxi(arc_points, 2)
+	for i in count:
+		var t := float(i) / float(count - 1)
+		var a := center_angle + lerpf(-half_span, half_span, t) * sweep_sign
+		points.append(arc_pivot + Vector2(cos(a), sin(a)) * arc_radius)
+	_arc_visual.points = points
+	_arc_visual.modulate = Color(1.0, 1.0, 1.0, alpha)
+	_arc_visual.visible = true
+	for i in _arc_shapes.size():
+		_arc_shapes[i].position = points[clampi(i, 0, points.size() - 1)]
+
 func _can_see_player() -> bool:
 	if not _has_valid_player():
 		return false
@@ -299,3 +377,9 @@ func _disable_attack() -> void:
 	_attack_hitbox.set_deferred("monitoring", false)
 	if _attack_visual != null:
 		_attack_visual.visible = false
+	for arc_shape in _arc_shapes:
+		arc_shape.set_deferred("disabled", true)
+	if _arc_hitbox != null:
+		_arc_hitbox.set_deferred("monitoring", false)
+	if _arc_visual != null:
+		_arc_visual.visible = false
