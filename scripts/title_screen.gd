@@ -1,0 +1,61 @@
+extends Control
+
+## Minimalist title flow: Continue (when a save exists), New Game, Arena
+## Shortcut, Settings and Quit. Kept out of run/main_scene so F5 stays on the
+## fast dev scene.
+
+const ARENA_SCENE := "res://scenes/boss_arena_test.tscn"
+const START_SCENE := "res://scenes/castle_gate.tscn"
+
+@onready var _continue_button: Button = $Center/Panel/ContinueButton
+@onready var _new_game_button: Button = $Center/Panel/NewGameButton
+@onready var _arena_button: Button = $Center/Panel/ArenaButton
+@onready var _settings_button: Button = $Center/Panel/SettingsButton
+@onready var _quit_button: Button = $Center/Panel/QuitButton
+@onready var _settings_panel: SettingsPanel = $Center/Panel/SettingsPanel
+@onready var _status_label: Label = $Center/Panel/StatusLabel
+
+func _ready() -> void:
+	get_tree().paused = false
+	_continue_button.disabled = not SaveManager.has_save()
+	_continue_button.pressed.connect(_on_continue_pressed)
+	_new_game_button.pressed.connect(_on_new_game_pressed)
+	_arena_button.pressed.connect(_on_arena_pressed)
+	_settings_button.pressed.connect(_on_settings_pressed)
+	_quit_button.pressed.connect(func() -> void: get_tree().quit())
+	_settings_panel.visible = false
+	_status_label.text = ""
+	if _continue_button.disabled:
+		_new_game_button.grab_focus()
+	else:
+		_continue_button.grab_focus()
+
+func _on_continue_pressed() -> void:
+	if SceneTransition.is_busy():
+		return
+	if not SaveManager.load_game():
+		_continue_button.disabled = true
+		_status_label.text = "Save file unreadable. Start a New Game."
+		_new_game_button.grab_focus()
+		return
+	var scene_path := GameState.checkpoint_scene
+	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
+		scene_path = START_SCENE
+	SceneTransition.travel_to(scene_path, GameState.checkpoint_id, null)
+
+func _on_new_game_pressed() -> void:
+	if SceneTransition.is_busy():
+		return
+	GameState.reset_to_new_game()
+	SaveManager.delete_save()
+	SceneTransition.travel_to(START_SCENE, "", null)
+
+func _on_arena_pressed() -> void:
+	if SceneTransition.is_busy():
+		return
+	SceneTransition.travel_to(ARENA_SCENE, "", null)
+
+func _on_settings_pressed() -> void:
+	_settings_panel.visible = not _settings_panel.visible
+	if _settings_panel.visible:
+		_settings_panel.focus_first()

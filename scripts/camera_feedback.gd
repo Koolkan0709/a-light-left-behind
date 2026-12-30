@@ -23,6 +23,9 @@ func add_trauma(amount: float) -> void:
 		_last_usec = Time.get_ticks_usec()
 	trauma = minf(trauma + amount, 1.0)
 
+func _shake_scale() -> float:
+	return clampf(GameState.screen_shake / 100.0, 0.0, 1.0)
+
 func _process(_delta: float) -> void:
 	if trauma <= 0.0:
 		return
@@ -33,7 +36,7 @@ func _process(_delta: float) -> void:
 	if trauma <= 0.0:
 		offset = _rest_offset
 		return
-	var shake := trauma * trauma * strength
+	var shake := trauma * trauma * strength * _shake_scale()
 	_t += real_dt * 30.0
 	offset = _rest_offset + max_offset * Vector2(sin(_t * 1.7), sin(_t * 2.3)) * shake
 

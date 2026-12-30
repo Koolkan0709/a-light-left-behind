@@ -19,6 +19,8 @@ config/icon="res://icon.svg"
 
 GameState="*res://scripts/game_state.gd"
 SceneTransition="*uid://c4c047aa6rnxv"
+SaveManager="*res://scripts/save_manager.gd"
+PauseMenu="*res://scenes/pause_menu.tscn"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

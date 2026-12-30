@@ -6,6 +6,7 @@ extends CanvasLayer
 
 @onready var _hp_fill: ColorRect = $Root/TopLeft/HpBar/Fill
 @onready var _hp_label: Label = $Root/TopLeft/HpBar/HpLabel
+@onready var _stamina_bar: Control = $Root/TopLeft/StaminaBar
 @onready var _stamina_fill: ColorRect = $Root/TopLeft/StaminaBar/Fill
 @onready var _low_overlay: ColorRect = $Root/LowHpOverlay
 
@@ -19,9 +20,15 @@ func _ready() -> void:
 		return
 	_player.hp_changed.connect(_on_hp_changed)
 	_player.stamina_changed.connect(_on_stamina_changed)
+	GameState.settings_changed.connect(_apply_settings)
 	set_process(false)
 	_on_hp_changed(_player.hp, _player.max_hp)
 	_on_stamina_changed(_player.stamina, _player.max_stamina)
+	_apply_settings()
+
+func _apply_settings() -> void:
+	if _stamina_bar != null:
+		_stamina_bar.visible = GameState.show_stamina
 
 func _on_hp_changed(current: int, maximum: int) -> void:
 	var ratio := clampf(float(current) / float(maximum), 0.0, 1.0) if maximum > 0 else 0.0
@@ -42,3 +49,7 @@ func _process(delta: float) -> void:
 		return
 	_pulse_t += delta
 	_low_overlay.color.a = 0.11 + 0.05 * (0.5 + 0.5 * sin(_pulse_t * 4.2))
+
+func _exit_tree() -> void:
+	if GameState.settings_changed.is_connected(_apply_settings):
+		GameState.settings_changed.disconnect(_apply_settings)

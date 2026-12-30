@@ -550,6 +550,8 @@ func _run() -> void:
 	_check(not boss._title_bar.visible and boss._visual.visible and not boss._collision_shape.disabled, "boss respawn restores visual and collision")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss fight leaves Engine.time_scale at 1.0")
 
+	await _run_phase_e_checks(p)
+
 	# Unblessed dark-power surge stays lethal and requests a clean room reset (kept last).
 	p.is_invulnerable = false
 	p._hurt_invuln_timer = 0.0
@@ -566,6 +568,206 @@ func _run() -> void:
 	else:
 		print("VERTICAL_SLICE_TESTS_FAIL: " + "; ".join(_failures))
 		get_tree().quit(1)
+
+func _run_phase_e_checks(p: Player) -> void:
+	# --- Phase E: SaveManager, world kit, checkpoints and menus ---
+	var original_save_path: String = SaveManager.save_path
+	SaveManager.save_path = "user://test_vertical_slice_save.json"
+	SaveManager.delete_save()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveManager.save_path + ".corrupt"))
+
+	GameState.reset_defaults()
+	GameState.has_blessing = true
+	GameState.brother_weapon_1 = true
+	GameState.brother_weapon_2 = true
+	GameState.set_channel("gate_e", true, true)
+	GameState.max_hp = 8
+	GameState.audio_master = 42.0
+	GameState.screen_shake = 35.0
+	GameState.show_stamina = false
+	_check(SaveManager.save_game(), "SaveManager writes a save file")
+	_check(SaveManager.has_save(), "SaveManager reports the save file")
+	GameState.reset_defaults()
+	GameState.audio_master = 100.0
+	GameState.show_stamina = true
+	_check(SaveManager.load_game(), "SaveManager loads a valid save")
+	_check(GameState.has_blessing and GameState.brother_weapon_1 and GameState.brother_weapon_2, "save round-trip restores abilities")
+	_check(GameState.is_channel_active("gate_e"), "save round-trip restores solved gates")
+	_check(GameState.max_hp == 8, "save round-trip restores max HP")
+	_check(is_equal_approx(GameState.audio_master, 42.0) and is_equal_approx(GameState.screen_shake, 35.0), "save round-trip restores settings")
+	_check(not GameState.show_stamina, "save round-trip restores stamina toggle")
+
+	# Saves are refused while a transition is busy.
+	SceneTransition._busy = true
+	_check(not SaveManager.can_save() and not SaveManager.save_game(), "SaveManager refuses saves mid-transition")
+	SceneTransition._busy = false
+
+	# Corrupt JSON is quarantined and reported as a failed load.
+	var corrupt_file := FileAccess.open(SaveManager.save_path, FileAccess.WRITE)
+	corrupt_file.store_string("{ not valid json")
+	corrupt_file.close()
+	_check(not SaveManager.load_game(), "corrupt save fails to load")
+	_check(FileAccess.file_exists(SaveManager.save_path + ".corrupt"), "corrupt save is quarantined")
+	SaveManager.delete_save()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveManager.save_path + ".corrupt"))
+	SaveManager.save_path = original_save_path
+	GameState.reset_defaults()
+
+	# Field settings reach the HUD stamina bar and camera shake.
+	var hud := p.get_node_or_null("HUD")
+	_check(hud != null, "player HUD exists for settings wiring")
+	if hud != null:
+		var stamina_bar := hud.get_node_or_null("Root/TopLeft/StaminaBar") as Control
+		GameState.set_setting("show_stamina", false)
+		_check(stamina_bar != null and not stamina_bar.visible, "stamina toggle hides the HUD stamina bar")
+		GameState.set_setting("show_stamina", true)
+		_check(stamina_bar != null and stamina_bar.visible, "stamina toggle shows the HUD stamina bar")
+	var cam := p.get_node_or_null("Camera2D") as CameraFeedback
+	_check(cam != null, "player camera feedback exists")
+	if cam != null:
+		GameState.set_setting("screen_shake", 0.0)
+		_check(is_zero_approx(cam._shake_scale()), "screen shake setting scales camera trauma")
+		GameState.set_setting("screen_shake", 100.0)
+		_check(is_equal_approx(cam._shake_scale(), 1.0), "default screen shake is full strength")
+
+	# Ability pickups: dash unlocks, double jump is rejected.
+	GameState.reset_to_new_game()
+	var dash_pickup: AbilityPickup = load("res://scenes/world/ability_pickup.tscn").instantiate()
+	dash_pickup.ability = "dash"
+	dash_pickup.global_position = p.global_position
+	add_child(dash_pickup)
+	for i in 6:
+		await get_tree().physics_frame
+	_check(GameState.has_dash and not is_instance_valid(dash_pickup), "dash pickup unlocks dash and frees itself")
+	var dj_pickup: AbilityPickup = load("res://scenes/world/ability_pickup.tscn").instantiate()
+	dj_pickup.ability = "double_jump"
+	add_child(dj_pickup)
+	await get_tree().process_frame
+	_check(not dj_pickup.visible and not GameState.has_ability("double_jump"), "double jump pickup is disabled")
+	dj_pickup.queue_free()
+	GameState.reset_defaults()
+	p.refresh_unlocks()
+	_check(not p.has_double_jump, "player keeps double jump disabled")
+	await get_tree().process_frame
+
+	# Moving platform travels, carries collision, and resets.
+	var mover: MovingPlatform = load("res://scenes/world/moving_platform.tscn").instantiate()
+	mover.position = Vector2(900, -400)
+	add_child(mover)
+	var mover_origin := mover.position
+	for i in 20:
+		await get_tree().physics_frame
+	_check(mover.position.distance_to(mover_origin) > 0.5, "moving platform travels along its offset")
+	_check(mover.collision_layer == 1 and mover.sync_to_physics, "moving platform is world collision with physics sync")
+	mover.reset()
+	await get_tree().physics_frame
+	_check(mover.position.distance_to(mover_origin) < 2.0, "moving platform resets to origin")
+	mover.queue_free()
+	await get_tree().process_frame
+
+	# Crumbling platform shakes, drops collision, then resets intact.
+	var crumble: CrumblingPlatform = load("res://scenes/world/crumbling_platform.tscn").instantiate()
+	crumble.position = Vector2(p.global_position.x, p.global_position.y + 42.0)
+	crumble.shake_time = 0.1
+	add_child(crumble)
+	for i in 4:
+		await get_tree().physics_frame
+	_check(crumble.state == CrumblingPlatform.State.SHAKING or crumble.state == CrumblingPlatform.State.FALLEN, "crumbling platform reacts to player contact")
+	for i in 20:
+		await get_tree().physics_frame
+	_check(crumble.state == CrumblingPlatform.State.FALLEN and crumble.collision_layer == 0, "crumbling platform drops collision")
+	_check((crumble.get_node("CollisionShape2D") as CollisionShape2D).disabled, "crumbling platform disables its shape")
+	crumble.reset()
+	_check(crumble.state == CrumblingPlatform.State.INTACT and crumble.collision_layer == 1, "crumbling platform resets intact")
+	crumble.queue_free()
+	await get_tree().process_frame
+
+	# Pressure plate -> sliding gate channel; lever toggles a channel.
+	GameState.set_channel("test_gate", false, false)
+	var gate: SlidingGate = load("res://scenes/world/sliding_gate.tscn").instantiate()
+	gate.channel = "test_gate"
+	gate.position = Vector2(1200, -100)
+	add_child(gate)
+	var plate: PressurePlate = load("res://scenes/world/pressure_plate.tscn").instantiate()
+	plate.channel = "test_gate"
+	plate.latch = true
+	add_child(plate)
+	await get_tree().physics_frame
+	_check(not gate.is_open(), "gate starts closed before its channel activates")
+	var gate_start := gate.position
+	plate._on_body_entered(p)
+	_check(plate.is_pressed() and GameState.is_channel_active("test_gate"), "pressure plate drives its channel")
+	for i in 40:
+		await get_tree().physics_frame
+	_check(gate.is_open() and gate.position.y < gate_start.y - 1.0, "sliding gate opens when its channel activates")
+	plate._on_body_exited(p)
+	_check(plate.is_pressed(), "latched pressure plate stays pressed")
+	gate.queue_free()
+	plate.queue_free()
+	GameState.set_channel("test_gate", false, false)
+	await get_tree().process_frame
+
+	var lever: LeverSwitch = load("res://scenes/world/lever_switch.tscn").instantiate()
+	lever.channel = "test_lever"
+	lever.persistent = false
+	lever.one_shot = false
+	add_child(lever)
+	GameState.set_channel("test_lever", false, false)
+	await get_tree().process_frame
+	lever._on_body_entered(p)
+	_check(lever.is_on() and GameState.is_channel_active("test_lever"), "lever toggles its channel on")
+	lever._retrigger_timer = 0.0
+	lever._on_body_entered(p)
+	_check(not lever.is_on() and not GameState.is_channel_active("test_lever"), "non-one-shot lever toggles back off")
+	lever.queue_free()
+	GameState.set_channel("test_lever", false, false)
+	await get_tree().process_frame
+
+	# Checkpoint shrine heals, lights up and saves the checkpoint.
+	SaveManager.save_path = "user://test_vertical_slice_save.json"
+	SaveManager.delete_save()
+	GameState.reset_defaults()
+	var shrine: CheckpointShrine = load("res://scenes/world/checkpoint_shrine.tscn").instantiate()
+	shrine.checkpoint_id = "TestShrine"
+	add_child(shrine)
+	await get_tree().process_frame
+	p._set_hp(2)
+	p._change_stamina(-60.0)
+	shrine._try_activate(p)
+	_check(p.hp == p.max_hp and is_equal_approx(p.stamina, p.max_stamina), "checkpoint shrine heals HP and stamina")
+	_check(shrine.is_lit(), "checkpoint shrine lights up after activation")
+	_check(GameState.checkpoint_id == "TestShrine" and SaveManager.has_save(), "checkpoint shrine saves checkpoint")
+	shrine.queue_free()
+	SaveManager.delete_save()
+	SaveManager.save_path = original_save_path
+	await get_tree().process_frame
+
+	# Toast is non-blocking and self-frees; title screen and pause menu load cleanly.
+	Toast.show_toast(self, "Test toast")
+	_check(get_node_or_null("Toast") != null, "toast layer is created on the current scene")
+	var toast_node := get_node_or_null("Toast")
+	if toast_node != null:
+		toast_node.queue_free()
+	var title_scene: PackedScene = load("res://scenes/title_screen.tscn")
+	_check(title_scene != null, "title screen scene loads")
+	if title_scene != null:
+		var title := title_scene.instantiate()
+		add_child(title)
+		await get_tree().process_frame
+		_check(title.get_node_or_null("Center/Panel/ContinueButton") is Button, "title screen has Continue button")
+		_check(title.get_node_or_null("Center/Panel/SettingsPanel") is SettingsPanel, "title screen embeds settings panel")
+		title.queue_free()
+		await get_tree().process_frame
+	_check(PauseMenu != null and not PauseMenu.is_open(), "pause menu autoload starts closed")
+	var pause_scene: PackedScene = load("res://scenes/pause_menu.tscn")
+	_check(pause_scene != null, "pause menu scene loads")
+	PauseMenu.open_pause()
+	_check(PauseMenu.is_open() and get_tree().paused, "pause menu pauses the tree")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "pause menu never touches Engine.time_scale")
+	PauseMenu.close_pause()
+	_check(not PauseMenu.is_open() and not get_tree().paused, "pause menu resume unpauses the tree")
+	await get_tree().process_frame
+	GameState.reset_defaults()
 
 func _count_particles(node: Node) -> int:
 	var count := 0

@@ -1,0 +1,110 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="1_pause"]
+[ext_resource type="PackedScene" path="res://scenes/settings_panel.tscn" id="2_settings"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 50
+visible = false
+script = ExtResource("1_pause")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.02, 0.03, 0.8)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="VBoxContainer" parent="Root/Center"]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="Label" parent="Root/Center/Panel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.88, 0.72, 1)
+theme_override_font_sizes/font_size = 34
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "RESUME"
+
+[node name="RestartButton" type="Button" parent="Root/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "RESTART CHECKPOINT"
+
+[node name="SettingsButton" type="Button" parent="Root/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "SETTINGS"
+
+[node name="ControlsButton" type="Button" parent="Root/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "CONTROLS"
+
+[node name="TitleButton" type="Button" parent="Root/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "RETURN TO TITLE"
+
+[node name="SettingsPanel" parent="Root/Center/Panel" instance=ExtResource("2_settings")]
+visible = false
+layout_mode = 2
+
+[node name="ControlsLabel" type="Label" parent="Root/Center/Panel"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.82, 0.86, 1)
+theme_override_font_sizes/font_size = 17
+text = "Move: A / D or Arrows
+Jump: W / Space / Up
+Crouch: S / Down
+Light Attack: J / Left Mouse
+Heavy Attack: K / Right Mouse
+Dash: L / Shift
+Roll: C / Q
+Pause: Esc"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Root/Center/Panel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.56, 0.62, 1)
+theme_override_font_sizes/font_size = 14
+text = "Esc: Resume    Up / Down: Navigate    Enter / A: Confirm"
+horizontal_alignment = 1
