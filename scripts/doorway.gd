@@ -4,12 +4,22 @@ extends Area2D
 @export var target_spawn_id := ""
 @export var locked := false
 @export var locked_visual: CanvasItem
+## Optional GameState channel that unlocks this doorway when active (e.g. a boss victory flag).
+@export var unlock_channel := ""
 
 var _triggered := false
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	if not unlock_channel.is_empty():
+		GameState.channel_changed.connect(_on_unlock_channel_changed)
+		if GameState.is_channel_active(unlock_channel):
+			locked = false
 	_sync_locked_visual()
+
+func _on_unlock_channel_changed(channel_name: String, active: bool) -> void:
+	if channel_name == unlock_channel and active:
+		set_locked(false)
 
 func set_locked(value: bool) -> void:
 	locked = value

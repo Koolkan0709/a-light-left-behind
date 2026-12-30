@@ -539,6 +539,7 @@ func _run() -> void:
 	_check(boss.is_dead() and boss._state == BossPrototype.State.DEAD, "boss dies at 0 HP")
 	_check(not boss._title_bar.visible and not boss._visual.visible, "boss death hides title bar and visual")
 	_check(not test_door.get("locked"), "boss victory unlocks the exit doorway")
+	_check(GameState.is_channel_active("boss_defeated"), "boss victory sets the boss_defeated channel")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(boss._attack_shape.disabled and boss._collision_shape.disabled and not boss._attack_hitbox.monitoring, "dead boss leaves no active hitbox or collision")
@@ -551,6 +552,7 @@ func _run() -> void:
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss fight leaves Engine.time_scale at 1.0")
 
 	await _run_phase_e_checks(p)
+	await _run_phase_f_checks(p)
 
 	# Unblessed dark-power surge stays lethal and requests a clean room reset (kept last).
 	p.is_invulnerable = false
@@ -768,6 +770,170 @@ func _run_phase_e_checks(p: Player) -> void:
 	_check(not PauseMenu.is_open() and not get_tree().paused, "pause menu resume unpauses the tree")
 	await get_tree().process_frame
 	GameState.reset_defaults()
+
+func _load_unadded(scene_path: String) -> Node:
+	var packed: PackedScene = load(scene_path)
+	if packed == null:
+		return null
+	return packed.instantiate()
+
+func _room_doorways(scene_path: String) -> Array:
+	var out: Array = []
+	var root := _load_unadded(scene_path)
+	if root == null:
+		return out
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		var scr: Variant = node.get_script()
+		if scr is Script and String((scr as Script).resource_path).ends_with("doorway.gd"):
+			out.append([str(node.get("target_scene")), str(node.get("target_spawn_id")), bool(node.get("locked"))])
+		for child in node.get_children():
+			stack.append(child)
+	root.free()
+	return out
+
+func _has_edge(scene_path: String, target_path: String, spawn_id: String) -> bool:
+	for edge in _room_doorways(scene_path):
+		if SceneTransition._resolve_scene_path(String(edge[0])) == target_path and String(edge[1]) == spawn_id:
+			return true
+	return false
+
+func _run_phase_f_checks(p: Player) -> void:
+	# --- Phase F: connected greybox world backbone ---
+	GameState.reset_defaults()
+	SceneTransition.restore_full_stats()
+	SceneTransition.cancel_hitstop()
+
+	var base: Node = _load_unadded("res://scenes/base_room.tscn")
+	_check(base != null, "base room scene loads")
+	if base != null:
+		var world := base.get_node_or_null("WorldCollision") as TileMapLayer
+		var bg := base.get_node_or_null("BgGreybox") as TileMapLayer
+		_check(world != null and bg != null, "base room has WorldCollision and BgGreybox TileMapLayers")
+		_check(world != null and world.collision_enabled, "base room world collision is enabled")
+		_check(bg != null and not bg.collision_enabled, "base room background layer does not collide")
+		_check(bg != null and bg.modulate.r < 1.0 and bg.z_index < world.z_index, "base room background layer is darker and behind collision")
+		_check(base.get_node_or_null("Player") != null and base.get_node_or_null("SafeRespawn") is Marker2D, "base room has Player and SafeRespawn")
+		var scr: Variant = base.get_script()
+		_check(scr is Script and String((scr as Script).resource_path).ends_with("room_setup.gd"), "base room uses room_setup.gd")
+		base.free()
+
+	var rooms := {
+		"res://scenes/world/town_start.tscn": "TownStart",
+		"res://scenes/world/road_to_castle.tscn": "RoadToCastle",
+		"res://scenes/world/monk_journey.tscn": "MonkJourney",
+		"res://scenes/world/monk_sanctum.tscn": "MonkSanctum",
+		"res://scenes/world/empty_vault_end.tscn": "EmptyVaultEnd",
+		"res://scenes/scroll_test.tscn": "ScrollTest",
+		"res://scenes/castle_gate.tscn": "CastleGate",
+		"res://scenes/castle_interior_test.tscn": "CastleInterior",
+		"res://scenes/boss_arena_test.tscn": "BossArena",
+	}
+	for room_path in rooms.keys():
+		var room: Node = _load_unadded(String(room_path))
+		_check(room != null, "room loads: %s" % room_path)
+		if room == null:
+			continue
+		_check(room.get_node_or_null("Player") != null, "room has Player: %s" % room_path)
+		_check(room.get_node_or_null("SafeRespawn") is Marker2D, "room has SafeRespawn: %s" % room_path)
+		var scr: Variant = room.get_script()
+		_check(scr is Script and String((scr as Script).resource_path).ends_with("room_setup.gd"), "room uses room_setup.gd: %s" % room_path)
+		room.free()
+
+	# Bidirectional doorway graph: every doorway target resolves to a real scene + spawn marker.
+	var edges := [
+		["res://scenes/world/town_start.tscn", "res://scenes/world/road_to_castle.tscn", "FromTown"],
+		["res://scenes/world/road_to_castle.tscn", "res://scenes/world/town_start.tscn", "FromRoad"],
+		["res://scenes/world/road_to_castle.tscn", "res://scenes/world/monk_journey.tscn", "FromRoad"],
+		["res://scenes/world/monk_journey.tscn", "res://scenes/world/road_to_castle.tscn", "FromJourney"],
+		["res://scenes/world/monk_journey.tscn", "res://scenes/world/monk_sanctum.tscn", "FromJourney"],
+		["res://scenes/world/monk_sanctum.tscn", "res://scenes/world/monk_journey.tscn", "FromSanctum"],
+		["res://scenes/world/monk_sanctum.tscn", "res://scenes/scroll_test.tscn", "FromMonk"],
+		["res://scenes/scroll_test.tscn", "res://scenes/world/monk_sanctum.tscn", "FromScrollTest"],
+		["res://scenes/scroll_test.tscn", "res://scenes/castle_gate.tscn", "FromApproach"],
+		["res://scenes/castle_gate.tscn", "res://scenes/scroll_test.tscn", "FromCastle"],
+		["res://scenes/castle_gate.tscn", "res://scenes/castle_interior_test.tscn", "FromCastle"],
+		["res://scenes/castle_interior_test.tscn", "res://scenes/castle_gate.tscn", "FromCastleInterior"],
+		["res://scenes/castle_interior_test.tscn", "res://scenes/boss_arena_test.tscn", "FromCastleInterior"],
+		["res://scenes/boss_arena_test.tscn", "res://scenes/castle_interior_test.tscn", "FromBossArena"],
+		["res://scenes/castle_interior_test.tscn", "res://scenes/world/empty_vault_end.tscn", "FromInterior"],
+		["res://scenes/world/empty_vault_end.tscn", "res://scenes/castle_interior_test.tscn", "FromVault"],
+	]
+	for edge in edges:
+		var from_path: String = edge[0]
+		var to_path: String = edge[1]
+		var spawn_id: String = edge[2]
+		_check(_has_edge(from_path, to_path, spawn_id), "doorway edge %s -> %s (%s)" % [from_path, to_path, spawn_id])
+		var target: Node = _load_unadded(to_path)
+		_check(target != null, "doorway target loads: %s" % to_path)
+		if target != null:
+			_check(target.find_child(spawn_id, true, false) is Marker2D, "spawn marker %s exists in %s" % [spawn_id, to_path])
+			target.free()
+
+	# Every doorway in the world resolves its target scene and spawn marker.
+	for room_path in rooms.keys():
+		for edge in _room_doorways(String(room_path)):
+			var target_ref: String = edge[0]
+			var resolved := SceneTransition._resolve_scene_path(target_ref)
+			_check(not resolved.is_empty() and ResourceLoader.exists(resolved), "doorway target exists: %s -> %s" % [room_path, target_ref])
+			var target: Node = _load_unadded(resolved)
+			if target != null:
+				var sid: String = edge[1]
+				_check(sid.is_empty() or target.find_child(sid, true, false) is Marker2D, "doorway spawn marker exists: %s -> %s (%s)" % [room_path, resolved, sid])
+				target.free()
+
+	# Story pickups exist in the right stub rooms.
+	for pickup_case in [["res://scenes/world/road_to_castle.tscn", "BrotherWeapon1", "brother_weapon_1"], ["res://scenes/world/monk_journey.tscn", "DashPickup", "dash"], ["res://scenes/world/monk_sanctum.tscn", "BlessingPickup", "blessing"], ["res://scenes/world/monk_sanctum.tscn", "RollPickup", "roll"], ["res://scenes/castle_gate.tscn", "BrotherWeapon2", "brother_weapon_2"]]:
+		var pr: Node = _load_unadded(String(pickup_case[0]))
+		var pn: Node = pr.get_node_or_null(String(pickup_case[1])) if pr != null else null
+		_check(pn != null and str(pn.get("ability")) == String(pickup_case[2]), "pickup %s (%s) in %s" % [pickup_case[1], pickup_case[2], pickup_case[0]])
+		if pr != null:
+			pr.free()
+
+	# Castle interior showcase contents.
+	var interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
+	_check(interior != null, "castle interior scene instantiates")
+	if interior != null:
+		_check(int(interior.get("limit_right")) == 5280 and int(interior.get("limit_top")) == -768, "castle interior camera limits cover the multi-tier room")
+		_check(interior.get_node_or_null("CastleShrine") is CheckpointShrine, "castle interior has a checkpoint shrine")
+		_check(interior.get_node_or_null("PitPlatform") is MovingPlatform, "castle interior has a moving platform")
+		_check(interior.get_node_or_null("Crumble1") is CrumblingPlatform and interior.get_node_or_null("Crumble2") is CrumblingPlatform, "castle interior has crumbling platforms")
+		_check(interior.get_node_or_null("GatePlate") is PressurePlate and interior.get_node_or_null("GateLever") is LeverSwitch and interior.get_node_or_null("AlcoveGate") is SlidingGate, "castle interior has pressure plate, lever and sliding gate")
+		_check(interior.get_node_or_null("GatePlate").get("channel") == "interior_gate" and interior.get_node_or_null("AlcoveGate").get("channel") == "interior_gate", "interior plate and gate share a channel")
+		var trap_a := interior.get_node_or_null("VoidTrapA")
+		var trap_b := interior.get_node_or_null("VoidTrapB")
+		_check(trap_a is Area2D and trap_b is Area2D, "castle interior has void pit hazards")
+		if trap_a != null and trap_b != null:
+			_check(int(trap_a.get("mode")) == 1 and trap_a.get("respawn_marker") is Marker2D, "void trap teleports to a respawn marker")
+			_check(int(trap_b.get("mode")) == 1 and trap_b.get("respawn_marker") is Marker2D, "second void trap teleports to a respawn marker")
+		var crate := interior.get_node_or_null("HealCrate") as BreakableProp
+		_check(crate != null and crate.pickup_type == "heal", "castle interior crate guards a heal orb")
+		_check(interior.get_node_or_null("PatrolEnemy") != null and interior.get_node_or_null("CinderStalker") != null and interior.get_node_or_null("PallidCantor") != null and interior.get_node_or_null("IronPenitent") != null, "castle interior showcases all four enemy types")
+		var vault_door := interior.get_node_or_null("VaultDoor")
+		_check(vault_door != null and bool(vault_door.get("locked")) and str(vault_door.get("unlock_channel")) == "boss_defeated", "vault door starts locked behind the boss victory channel")
+		interior.free()
+
+	# Vault door opens when the boss_defeated channel activates.
+	GameState.reset_defaults()
+	var live_interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
+	if live_interior != null:
+		add_child(live_interior)
+		await get_tree().process_frame
+		var vd: Node = live_interior.get_node_or_null("VaultDoor")
+		_check(vd != null and bool(vd.get("locked")), "vault door is locked before boss victory")
+		GameState.set_channel("boss_defeated", true, true)
+		await get_tree().process_frame
+		_check(vd != null and not bool(vd.get("locked")), "vault door unlocks when boss_defeated activates")
+		var seal := live_interior.get_node_or_null("VaultSeal") as CanvasItem
+		_check(seal != null and not seal.visible, "vault seal hides when unlocked")
+		live_interior.queue_free()
+		await get_tree().process_frame
+		GameState.set_channel("boss_defeated", false, false)
+		GameState.reset_defaults()
+		SceneTransition.restore_full_stats()
+		SceneTransition.cancel_hitstop()
+	await get_tree().process_frame
 
 func _count_particles(node: Node) -> int:
 	var count := 0

@@ -88,3 +88,11 @@ patrol_radius = 320.0
 position = Vector2(1272, -282)
 patrol_radius = 200.0
 start_facing = -1.0
+
+[node name="FromMonk" type="Marker2D" parent="."]
+position = Vector2(176, -51)
+
+[node name="ToMonkSanctum" parent="." instance=ExtResource("5_ieuhi")]
+position = Vector2(100, -70)
+target_scene = "res://scenes/world/monk_sanctum.tscn"
+target_spawn_id = "FromScrollTest"

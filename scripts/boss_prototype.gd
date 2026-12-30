@@ -204,6 +204,7 @@ func _die() -> void:
 		VfxHelper.hit_spark(vfx, global_position, Color(1.0, 0.94, 0.75, 1.0), true)
 		VfxHelper.dust_puff(vfx, _feet_pos(), 0.0, 1.6)
 	_shake_player(0.8)
+	GameState.set_channel("boss_defeated", true, true)
 	_unlock_exit_door()
 	defeated.emit()
 
