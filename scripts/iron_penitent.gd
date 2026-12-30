@@ -48,7 +48,6 @@ func _ready() -> void:
 	_facing = signf(start_facing) if not is_zero_approx(start_facing) else -1.0
 	if _attack_shape.shape != null:
 		_attack_shape.shape = _attack_shape.shape.duplicate()
-	_set_contact_active(false)
 	_sync_facing()
 	_disable_attack()
 	_enter_idle()
@@ -58,6 +57,7 @@ func _physics_process(delta: float) -> void:
 		_tick_respawn(delta)
 		return
 	_tick_flash(delta)
+	_tick_contact_damage()
 	_player = get_tree().get_first_node_in_group("player") as Player
 	match _state:
 		State.IDLE:

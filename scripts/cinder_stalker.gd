@@ -33,7 +33,6 @@ var _player: Player
 func _ready() -> void:
 	super._ready()
 	_facing = signf(start_facing) if not is_zero_approx(start_facing) else -1.0
-	_set_contact_active(false)
 	_sync_facing()
 	_enter_idle()
 
@@ -42,6 +41,7 @@ func _physics_process(delta: float) -> void:
 		_tick_respawn(delta)
 		return
 	_tick_flash(delta)
+	_tick_contact_damage()
 	_player = get_tree().get_first_node_in_group("player") as Player
 	match _state:
 		State.IDLE:
@@ -78,7 +78,6 @@ func _respawn() -> void:
 func _enter_idle() -> void:
 	_state = State.IDLE
 	_state_timer = 0.0
-	_set_contact_active(false)
 	_reset_pose()
 
 func _tick_idle(delta: float) -> void:
@@ -90,7 +89,6 @@ func _tick_idle(delta: float) -> void:
 
 func _enter_stalk() -> void:
 	_state = State.STALK
-	_set_contact_active(false)
 	_reset_pose()
 
 func _tick_stalk(delta: float) -> void:
@@ -125,7 +123,6 @@ func _enter_telegraph() -> void:
 	_state = State.TELEGRAPH
 	_state_timer = telegraph_time
 	velocity.x = 0.0
-	_set_contact_active(false)
 	if _visual != null:
 		_visual.set_tint(telegraph_tint)
 		_visual.set_pose(Vector2(1.18, 0.78), Vector2(0.0, 8.0))
@@ -158,14 +155,12 @@ func _tick_pounce(delta: float) -> void:
 	_apply_gravity(delta)
 	velocity.x = _pounce_dir * pounce_speed
 	move_and_slide()
-	_tick_contact_damage()
 	if _state_timer <= 0.0 or is_on_wall():
 		_enter_recover()
 
 func _enter_recover() -> void:
 	_state = State.RECOVER
 	_state_timer = recover_time
-	_set_contact_active(false)
 	_reset_pose()
 
 func _tick_recover(delta: float) -> void:
@@ -182,7 +177,6 @@ func _tick_recover(delta: float) -> void:
 func _enter_stagger(is_heavy := false) -> void:
 	_state = State.STAGGER
 	_state_timer = stagger_time * (1.7 if is_heavy else 1.0)
-	_set_contact_active(false)
 	_reset_pose()
 
 func _tick_stagger(delta: float) -> void:

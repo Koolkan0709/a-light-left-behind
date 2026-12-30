@@ -26,12 +26,12 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var has_dash := true
 @export var dash_speed := 1350.0
 @export var dash_duration := 0.18
-@export var dash_cooldown := 0.45
+@export var dash_cooldown := 0.75
 @export var air_dashes_per_airtime := 1
 @export var has_roll := true
 @export var roll_speed := 720.0
 @export var roll_duration := 0.26
-@export var roll_cooldown := 0.35
+@export var roll_cooldown := 0.60
 @export var has_blessing := false
 @export var has_weapon := true
 ## Double jump is cut from Part 1; permanently locked off.
@@ -57,8 +57,8 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var light_reach_combo: Array[float] = [54.0, 58.0, 70.0]
 @export var light_windup_combo: Array[float] = [0.0, 0.03, 0.05]
 @export var light_active_combo: Array[float] = [0.09, 0.09, 0.12]
-@export var light_cooldown_combo: Array[float] = [0.15, 0.15, 0.24]
-@export var light_lunge_combo: Array[float] = [70.0, 90.0, 150.0]
+@export var light_cooldown_combo: Array[float] = [0.25, 0.25, 0.40]
+@export var light_lunge_combo: Array[float] = [0.0, 0.0, 0.0]
 @export var light_hitstop_combo: Array[float] = [0.035, 0.045, 0.07]
 @export var light_shake_combo: Array[float] = [0.10, 0.14, 0.20]
 @export var combo_reset_window := 0.30
@@ -69,7 +69,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var heavy_windup := 0.30
 @export var heavy_active := 0.15
 @export var heavy_cooldown := 0.60
-@export var heavy_lunge := 220.0
+@export var heavy_lunge := 0.0
 @export var heavy_reach := 62.0
 @export var heavy_hitstop := 0.07
 @export var heavy_shake := 0.24
@@ -132,9 +132,9 @@ var _dash_timer := 0.0
 var _dash_cooldown_timer := 0.0
 var _roll_timer := 0.0
 var _roll_cooldown_timer := 0.0
+var _light_cooldown_timer := 0.0
 var _heavy_cooldown_timer := 0.0
 var _is_low_hitbox := false
-var _last_dash_ratio := 0.0
 var _wall_dir := 0.0
 var _last_wall_dir := 0.0
 var _wall_coyote_timer := 0.0
@@ -180,7 +180,7 @@ func _ready() -> void:
 	if attack_shape.shape != null:
 		attack_shape.shape = attack_shape.shape.duplicate()
 	attack_hitbox.body_entered.connect(_on_attack_hitbox_body_entered)
-	visual.ensure_dash_rim()
+	attack_visual.reset_physics_interpolation()
 	refresh_unlocks()
 
 	var saved_hp: int = SceneTransition.get_saved_hp()
@@ -295,7 +295,6 @@ func _physics_process(delta: float) -> void:
 		_roll_direction = _facing
 		_roll_timer = roll_duration
 		_roll_cooldown_timer = roll_cooldown
-		is_invulnerable = true
 		_set_low_hitbox(true)
 		_on_roll_started()
 
@@ -303,7 +302,6 @@ func _physics_process(delta: float) -> void:
 		_roll_timer = maxf(_roll_timer - delta, 0.0)
 		velocity.x = _roll_direction * roll_speed
 		if _roll_timer == 0.0:
-			is_invulnerable = false
 			var still_crouched := is_on_floor() and Input.is_action_pressed("crouch")
 			_set_low_hitbox(still_crouched)
 	else:
@@ -394,19 +392,12 @@ func _update_attack(delta: float) -> void:
 			if _attack_timer <= 0.0:
 				_enter_attack_cooldown()
 		AttackState.COOLDOWN:
-			if _combo_window_timer > 0.0 and _attack_kind == AttackKind.LIGHT:
-				_combo_window_timer = maxf(_combo_window_timer - delta, 0.0)
-			if _attack_kind == AttackKind.LIGHT and _buffer_light > 0.0 and _combo_index >= 0 and _combo_index < 2:
-				if _try_start_light():
-					return
-			if _attack_kind == AttackKind.LIGHT and _buffer_heavy > 0.0 and _try_start_heavy():
-				return
 			_attack_timer = maxf(_attack_timer - delta, 0.0)
 			if _attack_timer <= 0.0:
 				_enter_attack_none()
 
 func _try_start_light() -> bool:
-	if _roll_timer > 0.0 or _dash_timer > 0.0:
+	if _roll_timer > 0.0 or _dash_timer > 0.0 or _light_cooldown_timer > 0.0:
 		return false
 	_buffer_light = 0.0
 	if not is_on_floor():
@@ -495,19 +486,27 @@ func _enter_attack_cooldown() -> void:
 	_attack_timer = _attack_cooldown_time
 	if _attack_is_heavy:
 		_heavy_cooldown_timer = _attack_cooldown_time
+	else:
+		_light_cooldown_timer = _attack_cooldown_time
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
 	visual.set_pose()
-	if _attack_kind == AttackKind.LIGHT and _attack_dir == AttackDir.HORIZONTAL:
-		_combo_window_timer = combo_reset_window
 
 func _enter_attack_none() -> void:
+	var prev_kind := _attack_kind
+	var prev_dir := _attack_dir
+	var prev_combo := _combo_index
 	_attack_state = AttackState.NONE
 	_attack_timer = 0.0
 	_hit_bodies.clear()
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
 	visual.set_pose()
+	if prev_kind == AttackKind.LIGHT and prev_dir == AttackDir.HORIZONTAL and prev_combo >= 0 and prev_combo < 2:
+		_combo_window_timer = combo_reset_window
+	else:
+		_combo_index = -1
+		_combo_window_timer = 0.0
 
 func _cancel_attack(reset_combo := true) -> void:
 	if reset_combo:
@@ -522,7 +521,6 @@ func _cancel_attack(reset_combo := true) -> void:
 		visual.set_pose()
 
 func _show_swing_visual(color: Color, windup: bool) -> void:
-	attack_visual.visible = true
 	if _swing_tween != null and _swing_tween.is_valid():
 		_swing_tween.kill()
 	attack_visual.rotation_degrees = 90.0 if _attack_dir == AttackDir.DOWN else 0.0
@@ -536,6 +534,9 @@ func _show_swing_visual(color: Color, windup: bool) -> void:
 		_swing_tween = create_tween()
 		_swing_tween.set_ignore_time_scale(true)
 		_swing_tween.tween_property(attack_visual, "scale", reach_scale * Vector2(1.12, 1.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	attack_pivot.reset_physics_interpolation()
+	attack_visual.reset_physics_interpolation()
+	attack_visual.visible = true
 
 func _hide_swing_visual() -> void:
 	if _swing_tween != null and _swing_tween.is_valid():
@@ -544,6 +545,7 @@ func _hide_swing_visual() -> void:
 	attack_visual.scale = Vector2.ONE
 	attack_visual.rotation = 0.0
 	attack_visual.modulate = Color.WHITE
+	attack_visual.reset_physics_interpolation()
 
 func _on_attack_hitbox_body_entered(body: Node2D) -> void:
 	_try_hit(body)
@@ -595,12 +597,17 @@ func get_combo_index() -> int:
 
 # --- Damage ------------------------------------------------------------------
 
-func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
+func is_dodge_active() -> bool:
+	return _dash_timer > 0.0 or _roll_timer > 0.0
+
+func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_dodge_iframes := false) -> bool:
 	if amount <= 0 or _is_dead or SceneTransition.is_busy():
 		return false
 	if is_invulnerable or _hurt_invuln_timer > 0.0:
 		return false
-	if dark_power and amount >= hp and (has_blessing or GameState.has_blessing):
+	if is_dodge_active() and not ignore_dodge_iframes:
+		return false
+	if dark_power and amount >= hp and has_blessing:
 		_trigger_blessing_break(knockback)
 		return true
 	_cancel_attack(true)
@@ -628,8 +635,8 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 	return true
 
 func _trigger_blessing_break(knockback: Vector2) -> void:
+	# Spends only this life's Blessing; GameState keeps it so death/retry/shrines restore it.
 	has_blessing = false
-	GameState.consume_blessing()
 	AudioManager.play_sfx("blessing_break")
 	_cancel_attack(true)
 	_cancel_roll_if_active()
@@ -651,6 +658,10 @@ func heal(amount: int) -> void:
 	if _is_dead or amount <= 0:
 		return
 	_set_hp(hp + amount)
+
+func restore_blessing() -> void:
+	if not _is_dead and GameState.has_blessing:
+		has_blessing = true
 
 func begin_transition() -> void:
 	if _is_dead:
@@ -705,6 +716,7 @@ func _apply_gravity(delta: float) -> void:
 func _tick_status_timers(delta: float) -> void:
 	_dash_cooldown_timer = maxf(_dash_cooldown_timer - delta, 0.0)
 	_roll_cooldown_timer = maxf(_roll_cooldown_timer - delta, 0.0)
+	_light_cooldown_timer = maxf(_light_cooldown_timer - delta, 0.0)
 	_heavy_cooldown_timer = maxf(_heavy_cooldown_timer - delta, 0.0)
 	_wall_coyote_timer = maxf(_wall_coyote_timer - delta, 0.0)
 	_wall_jump_lock_timer = maxf(_wall_jump_lock_timer - delta, 0.0)
@@ -732,11 +744,6 @@ func _update_visual_state() -> void:
 		var blink := maxf(hurt_blink_interval, 0.01)
 		alpha = 0.45 if fmod(_hurt_invuln_timer, blink * 2.0) < blink else 1.0
 	visual.set_alpha(alpha)
-	var ratio := clampf(_dash_cooldown_timer / maxf(dash_cooldown, 0.001), 0.0, 1.0) if has_dash else 0.0
-	if _last_dash_ratio > 0.0 and ratio <= 0.0:
-		visual.play_dash_ready_pulse()
-	visual.set_dash_cooldown_ratio(ratio)
-	_last_dash_ratio = ratio
 
 func _sync_facing_visuals() -> void:
 	visual.set_facing(_facing)
@@ -780,7 +787,6 @@ func _clear_buffers() -> void:
 func _cancel_roll_if_active() -> void:
 	if _roll_timer > 0.0:
 		_roll_timer = 0.0
-		is_invulnerable = false
 
 func _cancel_dash_if_active() -> void:
 	_dash_timer = 0.0

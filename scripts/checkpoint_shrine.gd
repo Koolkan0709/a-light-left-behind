@@ -57,6 +57,11 @@ func _try_activate(body: Node2D) -> void:
 	if body.has_method("heal") and int(body.get("hp")) < int(body.get("max_hp")):
 		body.call("heal", int(body.get("max_hp")))
 		healed = true
+	if body.has_method("restore_blessing"):
+		var had_blessing: bool = bool(body.get("has_blessing"))
+		body.call("restore_blessing")
+		if not had_blessing and bool(body.get("has_blessing")):
+			healed = true
 	var saved: bool = SaveManager.save_checkpoint(_scene_path(), checkpoint_id, global_position + respawn_offset)
 	if saved:
 		SceneTransition.entry_spawn_id = checkpoint_id

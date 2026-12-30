@@ -103,11 +103,10 @@ func has_ability(ability: String) -> bool:
 			return brother_weapon_2
 	return false
 
+## Blessing is never permanently consumed; individual player lives spend their
+## local copy until death, retry or resting at a shrine restores it.
 func consume_blessing() -> bool:
-	if not has_blessing:
-		return false
-	has_blessing = false
-	return true
+	return has_blessing
 
 func set_channel(channel: String, active: bool, persistent := false) -> void:
 	if channel.is_empty():

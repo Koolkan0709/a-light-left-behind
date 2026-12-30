@@ -19,7 +19,7 @@ collision_mask = 1
 script = ExtResource("1_boss")
 max_hp = 24
 knockback_multiplier = 0.08
-contact_damage = 0
+contact_damage = 1
 respawn_delay = 0.0
 exit_door_path = NodePath("../ExitDoor")
 

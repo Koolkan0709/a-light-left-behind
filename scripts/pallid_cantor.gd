@@ -41,7 +41,6 @@ var _player: Player
 func _ready() -> void:
 	super._ready()
 	_facing = signf(start_facing) if not is_zero_approx(start_facing) else -1.0
-	_set_contact_active(false)
 	_sync_facing()
 	_enter_idle()
 
@@ -50,6 +49,7 @@ func _physics_process(delta: float) -> void:
 		_tick_respawn(delta)
 		return
 	_tick_flash(delta)
+	_tick_contact_damage()
 	_player = get_tree().get_first_node_in_group("player") as Player
 	match _state:
 		State.IDLE:

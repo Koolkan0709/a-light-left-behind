@@ -95,7 +95,7 @@ func _tick_contact_damage() -> void:
 		var dir := signf(body.global_position.x - global_position.x)
 		if is_zero_approx(dir):
 			dir = 1.0
-		if body.call("take_damage", contact_damage, Vector2(dir * contact_knockback, contact_lift)):
+		if body.call("take_damage", contact_damage, Vector2(dir * contact_knockback, contact_lift), false, true):
 			break
 
 func _tick_respawn(delta: float) -> void:

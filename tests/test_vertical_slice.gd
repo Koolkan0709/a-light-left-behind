@@ -87,6 +87,7 @@ func _run() -> void:
 	_check(patrol.collision_layer == 4 and patrol.collision_mask == 1, "patrol layers")
 	_check(patrol.knockback_multiplier < dummy.knockback_multiplier, "patrol resists knockback more than dummy")
 	_check(patrol.max_hp > 0, "patrol has hp")
+	_check(patrol.contact_damage > 0 and patrol.get_node_or_null("ContactHitbox") is Area2D, "patrol has passive contact hitbox and damage")
 	var patrol_attack: Area2D = patrol.get_node("AttackHitbox")
 	_check(patrol_attack.collision_layer == 16 and patrol_attack.collision_mask == 2, "patrol attack hitbox layers")
 	var shape: CollisionShape2D = patrol.get_node("AttackHitbox/CollisionShape2D")
@@ -127,14 +128,19 @@ func _run() -> void:
 	_check(p.is_on_floor(), "phase B player grounded")
 	_check(not p.has_double_jump and not GameState.unlock_ability("double_jump"), "double jump is cut and cannot be unlocked")
 	_check(p.has_dash and p.has_roll and not p.has_blessing, "dash/roll default unlocked, blessing locked")
+	_check(is_equal_approx(p.roll_cooldown, 0.60) and is_equal_approx(p.dash_cooldown, 0.75), "roll 0.60s and dash 0.75s cooldowns exported")
+	_check(p.light_cooldown_combo == [0.25, 0.25, 0.40], "light combo cooldowns [0.25,0.25,0.40]")
+	_check(p.light_lunge_combo == [0.0, 0.0, 0.0] and is_zero_approx(p.heavy_lunge), "all light and heavy attack lunges are zero")
+	_check(p.visual.get_node_or_null("DashRim") == null and not p.visual.has_method("set_dash_cooldown_ratio") and not p.visual.has_method("play_dash_ready_pulse"), "dash cooldown indicator removed completely")
 
-	# 3-hit light combo: buffered chain, distinct damage on finisher.
+	# 3-hit light combo: buffered chain waits out cooldown, zero forward lunge.
 	var combo_damages: Array[int] = []
+	var attack_start_x := p.global_position.x
 	var guard := 0
 	for expected_idx in 3:
 		p._buffer_light = 0.2
 		guard = 0
-		while p.get_combo_index() != expected_idx and guard < 40:
+		while p.get_combo_index() != expected_idx and guard < 60:
 			await get_tree().physics_frame
 			guard += 1
 		combo_damages.append(p._attack_damage)
@@ -142,15 +148,22 @@ func _run() -> void:
 		while p._attack_state != Player.AttackState.COOLDOWN and guard < 90:
 			await get_tree().physics_frame
 			guard += 1
+		if expected_idx == 0:
+			p._buffer_light = 0.12
+			await get_tree().physics_frame
+			_check(p._attack_state == Player.AttackState.COOLDOWN, "input buffering does not bypass light cooldown")
+			p._buffer_light = 0.0
+		guard = 0
+		while p._attack_state != Player.AttackState.NONE and guard < 90:
+			await get_tree().physics_frame
+			guard += 1
 	_check(combo_damages == [1, 1, 2], "light combo damage steps [1,1,2] (got %s)" % str(combo_damages))
-	var guard_none := 0
-	while p._attack_state != Player.AttackState.NONE and guard_none < 90:
-		await get_tree().physics_frame
-		guard_none += 1
+	_check(absf(p.global_position.x - attack_start_x) < 0.5, "standing light combo does not push player forward")
 
-	# Heavy: 0.30 s windup anticipation before the active hitbox, 0.60 s cooldown.
+	# Heavy: 0.30 s windup anticipation before the active hitbox, 0.60 s cooldown, zero lunge.
 	_check(is_equal_approx(p.heavy_windup, 0.30) and is_equal_approx(p.heavy_cooldown, 0.60), "heavy attack exports 0.30s windup and 0.60s cooldown")
 	_check(p.get("stamina") == null and p.get("max_stamina") == null, "stamina is removed from player")
+	var heavy_start_x := p.global_position.x
 	p._buffer_heavy = 0.2
 	for i in 20:
 		await get_tree().physics_frame
@@ -167,6 +180,7 @@ func _run() -> void:
 	while p._attack_state != Player.AttackState.COOLDOWN and guard < 60:
 		await get_tree().physics_frame
 		guard += 1
+	_check(absf(p.global_position.x - heavy_start_x) < 0.5, "standing heavy attack does not push player forward")
 	_check(p._heavy_cooldown_timer > 0.4, "heavy enters full cooldown timer")
 	p._buffer_heavy = 0.1
 	await get_tree().physics_frame
@@ -176,6 +190,38 @@ func _run() -> void:
 	while p._attack_state != Player.AttackState.NONE and guard < 120:
 		await get_tree().physics_frame
 		guard += 1
+
+	# Down-air visual points straight down on frame 1 (even right after a horizontal swing).
+	p.global_position = Vector2(-100, -240)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	Input.action_press("crouch")
+	p._buffer_light = 0.2
+	for i in 6:
+		await get_tree().physics_frame
+		if p._attack_state != Player.AttackState.NONE:
+			break
+	Input.action_release("crouch")
+	_check(p._attack_dir == Player.AttackDir.DOWN and is_equal_approx(p.attack_visual.rotation_degrees, 90.0), "down air attack points straight down on frame 1")
+	p._cancel_attack(true)
+	await get_tree().physics_frame
+
+	# Dash/roll dodge ranged/weapon hits, but enemy contact always damages (post-hit i-frames still protect).
+	p._hurt_invuln_timer = 0.0
+	p.is_invulnerable = false
+	p._set_hp(p.max_hp)
+	p._dash_timer = 0.18
+	_check(not p.take_damage(1, Vector2.ZERO, false, false), "dash dodges ranged and weapon attacks")
+	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through dash")
+	_check(not p.take_damage(1, Vector2.ZERO, false, true), "post-hit invulnerability still blocks follow-up contact damage")
+	p._hurt_invuln_timer = 0.0
+	p._dash_timer = 0.0
+	p._roll_timer = 0.26
+	_check(not p.take_damage(1, Vector2.ZERO, false, false), "roll dodges ranged and weapon attacks")
+	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 2, "contact damage hits through roll")
+	p._roll_timer = 0.0
+	p._hurt_invuln_timer = 0.0
+	p._set_hp(p.max_hp)
 
 	# Down-air requires a weapon.
 	p.has_weapon = false
@@ -374,7 +420,7 @@ func _run() -> void:
 	cantor.global_position = Vector2(360, -45)
 	await get_tree().physics_frame
 	_check(cantor.collision_layer == 4 and cantor.collision_mask == 1, "cantor layers")
-	_check(cantor.contact_damage == 0 and cantor.knockback_multiplier < 1.2, "cantor is a fragile ranged caster")
+	_check(cantor.contact_damage > 0 and cantor.knockback_multiplier < 1.2, "cantor deals passive contact damage and is fragile")
 	cantor._state = PallidCantor.State.IDLE
 	cantor._facing = 1.0
 	cantor.velocity = Vector2.ZERO
@@ -400,7 +446,7 @@ func _run() -> void:
 	pen.global_position = Vector2(500, -52)
 	await get_tree().physics_frame
 	_check(pen.collision_layer == 4 and pen.collision_mask == 1, "penitent layers")
-	_check(pen.knockback_multiplier < 0.5 and pen.max_hp >= 8, "penitent is a heavy armored unit")
+	_check(pen.knockback_multiplier < 0.5 and pen.max_hp >= 8 and pen.contact_damage > 0, "penitent is a heavy armored unit with contact damage")
 	var slam_area: Area2D = pen.get_node("AttackHitbox")
 	var slam_shape: CollisionShape2D = pen.get_node("AttackHitbox/CollisionShape2D")
 	_check(slam_area.collision_layer == 16 and slam_area.collision_mask == 2, "penitent slam hitbox layers")
@@ -459,7 +505,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(boss.collision_layer == 4 and boss.collision_mask == 1, "boss layers")
-	_check(boss.max_hp >= 20 and boss.knockback_multiplier < 0.25, "boss is durable and knockback resistant")
+	_check(boss.max_hp >= 20 and boss.knockback_multiplier < 0.25 and boss.contact_damage > 0, "boss is durable, knockback resistant and deals contact damage")
 	var boss_rect := boss.get_node("Visual/ColorRect") as ColorRect
 	_check(boss_rect.size.y >= 225.0 and boss_rect.size.y <= 300.0, "boss placeholder is 225-300 px tall")
 	_check(boss.get("hp_bar_size") == null and boss.find_children("*", "ProgressBar", true, false).is_empty(), "boss has zero floating hp bars")
@@ -539,9 +585,14 @@ func _run() -> void:
 	while p.has_blessing and surge_guard < 120:
 		await get_tree().physics_frame
 		surge_guard += 1
-	_check(not p.has_blessing and not GameState.has_blessing, "blessed lethal surge consumes Blessing")
+	_check(not p.has_blessing and GameState.has_blessing, "blessed lethal surge spends current-life Blessing without losing it permanently")
 	_check(p.hp == 1 and p.is_alive(), "Blessing Break caps dark-power surge at 1 HP")
 	_check(p.velocity.x < 0.0, "Blessing Break knocks the player back")
+	var fresh_player: Player = load("res://scenes/player.tscn").instantiate()
+	add_child(fresh_player)
+	_check(fresh_player.has_blessing, "respawned player receives Blessing back from GameState")
+	fresh_player.queue_free()
+	await get_tree().process_frame
 	var phase2_guard := 0
 	while boss._phase < 2 and phase2_guard < 120:
 		await get_tree().physics_frame
@@ -775,8 +826,10 @@ func _run_phase_e_checks(p: Player) -> void:
 	add_child(shrine)
 	await get_tree().process_frame
 	p._set_hp(2)
+	GameState.has_blessing = true
+	p.has_blessing = false
 	shrine._try_activate(p)
-	_check(p.hp == p.max_hp, "checkpoint shrine heals HP")
+	_check(p.hp == p.max_hp and p.has_blessing, "checkpoint shrine heals HP and restores Blessing")
 	_check(shrine.is_lit(), "checkpoint shrine lights up after activation")
 	_check(GameState.checkpoint_id == "TestShrine" and SaveManager.has_save(), "checkpoint shrine saves checkpoint")
 	shrine.queue_free()
@@ -935,7 +988,9 @@ func _run_phase_f_checks(p: Player) -> void:
 	var interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
 	_check(interior != null, "castle interior scene instantiates")
 	if interior != null:
-		_check(int(interior.get("limit_right")) == 5280 and int(interior.get("limit_top")) == -768, "castle interior camera limits cover the multi-tier room")
+		_check(int(interior.get("limit_right")) == 5280 and int(interior.get("limit_top")) == -768 and int(interior.get("limit_bottom")) >= 144, "castle interior camera limits cover the multi-tier room and visible pit")
+		var pit_vis := interior.get_node_or_null("PitVisuals")
+		_check(pit_vis != null and pit_vis.get_node_or_null("PitVoid") != null and pit_vis.get_node_or_null("PitSpikes") is Polygon2D, "castle interior pit has dark void and visible spikes")
 		_check(interior.get_node_or_null("CastleShrine") is CheckpointShrine, "castle interior has a checkpoint shrine")
 		_check(interior.get_node_or_null("PitPlatform") is MovingPlatform, "castle interior has a moving platform")
 		_check(interior.get_node_or_null("Crumble1") is CrumblingPlatform and interior.get_node_or_null("Crumble2") is CrumblingPlatform, "castle interior has crumbling platforms")
@@ -945,8 +1000,8 @@ func _run_phase_f_checks(p: Player) -> void:
 		var trap_b := interior.get_node_or_null("VoidTrapB")
 		_check(trap_a is Area2D and trap_b is Area2D, "castle interior has void pit hazards")
 		if trap_a != null and trap_b != null:
-			_check(int(trap_a.get("mode")) == 1 and trap_a.get("respawn_marker") is Marker2D, "void trap teleports to a respawn marker")
-			_check(int(trap_b.get("mode")) == 1 and trap_b.get("respawn_marker") is Marker2D, "second void trap teleports to a respawn marker")
+			_check(int(trap_a.get("mode")) == 1 and trap_a.get("respawn_marker") is Marker2D and (trap_a as Node2D).position.y <= 144.0, "void trap teleports to a respawn marker inside visible pit")
+			_check(int(trap_b.get("mode")) == 1 and trap_b.get("respawn_marker") is Marker2D and (trap_b as Node2D).position.y <= 144.0, "second void trap teleports to a respawn marker inside visible pit")
 		var crate := interior.get_node_or_null("HealCrate") as BreakableProp
 		_check(crate != null and crate.pickup_type == "heal", "castle interior crate guards a heal orb")
 		_check(interior.get_node_or_null("PatrolEnemy") != null and interior.get_node_or_null("CinderStalker") != null and interior.get_node_or_null("PallidCantor") != null and interior.get_node_or_null("IronPenitent") != null, "castle interior showcases all four enemy types")
@@ -1037,6 +1092,34 @@ func _run_phase_g_checks(p: Player) -> void:
 		_check(sp != null and sp.has_wall_jump, "combat showcase enables has_wall_jump")
 		_check(showcase.get_node_or_null("CrateStamina") == null, "combat showcase removes stamina crate")
 		showcase.free()
+	# No dummy enemies in playable rooms (dummy_enemy.tscn stays available for tests).
+	var playable_rooms: Array[String] = [
+		"res://scenes/world/town_start.tscn",
+		"res://scenes/world/road_to_castle.tscn",
+		"res://scenes/world/monk_journey.tscn",
+		"res://scenes/world/monk_sanctum.tscn",
+		"res://scenes/world/empty_vault_end.tscn",
+		"res://scenes/scroll_test.tscn",
+		"res://scenes/castle_gate.tscn",
+		"res://scenes/castle_interior_test.tscn",
+		"res://scenes/boss_arena_test.tscn",
+		"res://scenes/combat_showcase_test.tscn",
+	]
+	for room_path in playable_rooms:
+		var playable: Node = _load_unadded(String(room_path))
+		if playable != null:
+			var has_dummy := false
+			var stack: Array[Node] = [playable]
+			while not stack.is_empty():
+				var n: Node = stack.pop_back()
+				if n is DummyEnemy:
+					has_dummy = true
+					break
+				for c in n.get_children():
+					stack.append(c)
+			_check(not has_dummy, "no dummy enemy in playable room: %s" % room_path)
+			playable.free()
+	_check(ResourceLoader.exists("res://scenes/dummy_enemy.tscn"), "dummy_enemy.tscn kept for tests")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale is normal after all system checks")
 	_check(not get_tree().paused, "tree is unpaused after all system checks")
 	SceneTransition.cancel_hitstop()

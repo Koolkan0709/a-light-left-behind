@@ -16,7 +16,7 @@ size = Vector2(96, 76)
 script = ExtResource("2_script")
 max_hp = 10
 knockback_multiplier = 0.25
-contact_damage = 0
+contact_damage = 1
 flash_duration = 0.07
 knockback_friction = 2600.0
 

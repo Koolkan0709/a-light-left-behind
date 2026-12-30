@@ -55,6 +55,7 @@ func _physics_process(delta: float) -> void:
 		_tick_respawn(delta)
 		return
 	_tick_flash(delta)
+	_tick_contact_damage()
 	_player = get_tree().get_first_node_in_group("player") as Player
 	match _state:
 		State.IDLE:
