@@ -20,6 +20,8 @@ func _ready() -> void:
 
 func _on_channel_changed(channel_name: String, active: bool) -> void:
 	if channel_name == channel:
+		if active and not _open:
+			AudioManager.play_sfx("gate_open")
 		_open = active
 
 func _physics_process(delta: float) -> void:

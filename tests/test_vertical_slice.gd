@@ -553,6 +553,7 @@ func _run() -> void:
 
 	await _run_phase_e_checks(p)
 	await _run_phase_f_checks(p)
+	await _run_phase_g_checks(p)
 
 	# Unblessed dark-power surge stays lethal and requests a clean room reset (kept last).
 	p.is_invulnerable = false
@@ -934,6 +935,53 @@ func _run_phase_f_checks(p: Player) -> void:
 		SceneTransition.restore_full_stats()
 		SceneTransition.cancel_hitstop()
 	await get_tree().process_frame
+
+func _run_phase_g_checks(p: Player) -> void:
+	# --- Phase G: AudioManager hooks, settings buses and locked invariants ---
+	GameState.reset_defaults()
+	_check(AudioManager != null, "AudioManager autoload exists")
+	for bus_name in ["SFX", "Music"]:
+		_check(AudioServer.get_bus_index(bus_name) != -1, "AudioManager creates the %s bus" % bus_name)
+	for sfx_name in ["light_swing", "hit_light", "hit_heavy", "hurt", "guard_break", "enemy_die", "jump", "dash", "roll", "checkpoint", "gate_open", "boss_surge", "blessing_break", "ui_click"]:
+		_check(AudioManager.SFX_NAMES.has(sfx_name), "AudioManager knows sfx hook: %s" % sfx_name)
+	var before: int = AudioManager.event_count("ui_click")
+	_check(not AudioManager.play_sfx("not_a_real_sfx"), "unknown sfx is a safe no-op")
+	_check(not AudioManager.play_sfx("ui_click"), "missing audio file is a safe silent no-op")
+	_check(AudioManager.event_count("ui_click") == before + 1, "known sfx hook still records its event")
+	_check(not AudioManager.play_music("missing_track"), "missing music track is a safe no-op")
+	AudioManager.stop_music()
+	_check(AudioManager.has_sfx("ui_click") == ResourceLoader.exists("res://audio/sfx/ui_click.wav"), "audio manager reports sfx availability truthfully")
+
+	GameState.set_setting("audio_master", 50.0)
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), linear_to_db(0.5)), "master slider drives the Master bus")
+	GameState.set_setting("audio_master", 0.0)
+	_check(AudioServer.is_bus_mute(0), "master slider at 0 mutes the Master bus")
+	GameState.set_setting("audio_master", 80.0)
+	_check(not AudioServer.is_bus_mute(0), "master slider above 0 unmutes the Master bus")
+	GameState.set_setting("audio_sfx", 40.0)
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), linear_to_db(0.4)), "SFX slider drives the SFX bus")
+	GameState.set_setting("audio_music", 30.0)
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.3)), "Music slider drives the Music bus")
+	GameState.audio_sfx = 80.0
+	GameState.audio_music = 55.0
+	GameState.set_setting("audio_master", 80.0)
+
+	# Locked invariants: double jump stays cut everywhere.
+	_check(not p.has_double_jump, "player has_double_jump stays false")
+	_check(not GameState.unlock_ability("double_jump"), "GameState rejects double jump unlocks")
+	_check(not GameState.ABILITY_NAMES.has("double_jump"), "double jump is not an ability pickup option")
+	for enemy_script in ["res://scripts/enemy_base.gd", "res://scripts/dummy_enemy.gd", "res://scripts/patrol_enemy.gd", "res://scripts/cinder_stalker.gd", "res://scripts/pallid_cantor.gd", "res://scripts/iron_penitent.gd", "res://scripts/boss_prototype.gd"]:
+		var src_script: Script = load(enemy_script)
+		var code: String = src_script.source_code if src_script != null else ""
+		_check(not code.contains("hp_bar_size") and not code.contains("hp_bar_offset") and not code.contains("func _draw"), "no floating HP bar drawing in %s" % enemy_script)
+
+	# Main scene and time-scale ownership invariants.
+	var main_scene := SceneTransition._resolve_scene_path(str(ProjectSettings.get_setting("application/run/main_scene")))
+	_check(main_scene.ends_with("castle_gate.tscn"), "main scene stays castle_gate.tscn")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale is normal after all system checks")
+	_check(not get_tree().paused, "tree is unpaused after all system checks")
+	SceneTransition.cancel_hitstop()
+	GameState.reset_defaults()
 
 func _count_particles(node: Node) -> int:
 	var count := 0

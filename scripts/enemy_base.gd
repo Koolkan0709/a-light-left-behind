@@ -66,6 +66,7 @@ func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	if _visual != null:
 		spark_color = _visual.base_color.lightened(0.35)
 	VfxHelper.hit_spark(_vfx_parent(), global_position + Vector2(0.0, -8.0), spark_color, is_heavy)
+	AudioManager.play_sfx("hit_heavy" if is_heavy else "hit_light", 0.06)
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_die()
@@ -115,6 +116,7 @@ func _die() -> void:
 		_visual.set_flash(false)
 		_visual.visible = false
 	VfxHelper.death_burst(_vfx_parent(), global_position, burst_color)
+	AudioManager.play_sfx("enemy_die", 0.06)
 	_set_contact_active(false)
 	if _collision_shape != null:
 		_collision_shape.set_deferred("disabled", true)

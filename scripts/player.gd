@@ -411,6 +411,7 @@ func _try_start_heavy() -> bool:
 
 func _start_attack(kind: AttackKind, dir: AttackDir, dmg: int, kb: float, windup: float, active: float, cooldown: float, reach: float, hitstop: float, shake: float, swing_color: Color, lunge: float, windup_pose: float, combo_idx: int) -> void:
 	_attack_kind = kind
+	AudioManager.play_sfx("light_swing", 0.08, 0.0 if kind == AttackKind.LIGHT else -3.0)
 	_attack_dir = dir
 	_attack_damage = dmg
 	_attack_knockback = kb
@@ -576,6 +577,7 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = hurt_stun_duration
+	AudioManager.play_sfx("hurt", 0.05)
 	_hurt_invuln_timer = hurt_invulnerability
 	if hurt_flash_duration > 0.0:
 		_hurt_flash_timer = hurt_flash_duration
@@ -595,6 +597,7 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 func _trigger_blessing_break(knockback: Vector2) -> void:
 	has_blessing = false
 	GameState.consume_blessing()
+	AudioManager.play_sfx("blessing_break")
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
@@ -810,6 +813,7 @@ func _tick_footstep_dust(delta: float) -> void:
 
 func _on_jumped() -> void:
 	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), 0.0, 0.8)
+	AudioManager.play_sfx("jump", 0.05)
 
 func _on_landed(impact_speed := 0.0) -> void:
 	var strength := clampf(impact_speed / 900.0, 0.5, 1.4)
@@ -818,6 +822,8 @@ func _on_landed(impact_speed := 0.0) -> void:
 
 func _on_dash_started() -> void:
 	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), _dash_direction, 1.15)
+	AudioManager.play_sfx("dash", 0.05)
 
 func _on_roll_started() -> void:
 	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), _roll_direction, 0.8)
+	AudioManager.play_sfx("roll", 0.05)

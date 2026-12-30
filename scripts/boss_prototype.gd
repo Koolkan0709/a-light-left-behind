@@ -570,6 +570,7 @@ func _begin_surge() -> void:
 	if _pacing != null:
 		_pacing.reset()
 	VfxHelper.hit_spark(_vfx_parent(), global_position, surge_tint, true)
+	AudioManager.play_sfx("boss_surge")
 	surge_started.emit()
 
 func _tick_surge(delta: float) -> void:

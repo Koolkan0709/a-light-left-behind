@@ -23,12 +23,17 @@ func _ready() -> void:
 	_arena_button.pressed.connect(_on_arena_pressed)
 	_settings_button.pressed.connect(_on_settings_pressed)
 	_quit_button.pressed.connect(func() -> void: get_tree().quit())
+	for button in [_continue_button, _new_game_button, _arena_button, _settings_button, _quit_button]:
+		button.pressed.connect(_play_ui_click)
 	_settings_panel.visible = false
 	_status_label.text = ""
 	if _continue_button.disabled:
 		_new_game_button.grab_focus()
 	else:
 		_continue_button.grab_focus()
+
+func _play_ui_click() -> void:
+	AudioManager.play_sfx("ui_click")
 
 func _on_continue_pressed() -> void:
 	if SceneTransition.is_busy():

@@ -68,6 +68,7 @@ func _try_activate(body: Node2D) -> void:
 	if healed:
 		VfxHelper.hit_spark(_vfx_parent(), global_position + Vector2(0.0, -70.0), lit_color, false)
 	if saved:
+		AudioManager.play_sfx("checkpoint")
 		Toast.show_toast(_vfx_parent(), "Saved")
 	activated.emit(checkpoint_id)
 

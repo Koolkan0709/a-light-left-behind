@@ -222,6 +222,7 @@ func _tick_recover(delta: float) -> void:
 func _enter_guard_broken() -> void:
 	_state = State.GUARD_BROKEN
 	_state_timer = guard_break_duration
+	AudioManager.play_sfx("guard_break")
 	_disable_attack()
 	if _guard_plate != null:
 		_guard_plate.visible = false

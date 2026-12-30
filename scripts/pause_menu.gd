@@ -24,6 +24,11 @@ func _ready() -> void:
 	_settings_button.pressed.connect(_on_settings_pressed)
 	_controls_button.pressed.connect(_on_controls_pressed)
 	_title_button.pressed.connect(_on_title_pressed)
+	for button in [_resume_button, _restart_button, _settings_button, _controls_button, _title_button]:
+		button.pressed.connect(_play_ui_click)
+
+func _play_ui_click() -> void:
+	AudioManager.play_sfx("ui_click")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
