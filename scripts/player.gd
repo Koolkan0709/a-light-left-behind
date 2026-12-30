@@ -33,8 +33,18 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var roll_duration := 0.26
 @export var roll_cooldown := 0.35
 @export var has_blessing := false
+@export var has_weapon := true
 ## Double jump is cut from Part 1; permanently locked off.
 @export var has_double_jump := false
+
+@export_group("Wall Slide & Wall Jump")
+## Overridable per test scene; GameState refresh never clobbers this flag.
+@export var has_wall_jump := false
+@export var wall_slide_max_speed := 180.0
+@export var wall_jump_velocity := Vector2(620.0, -980.0)
+@export var wall_jump_lock_time := 0.14
+@export var wall_coyote_time := 0.12
+@export var wall_slide_dust_interval := 0.18
 
 @export_group("Input Buffering")
 @export var attack_buffer_time := 0.16
@@ -56,9 +66,9 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export_group("Heavy Attack")
 @export var heavy_damage := 3
 @export var heavy_knockback := 900.0
-@export var heavy_windup := 0.15
+@export var heavy_windup := 0.30
 @export var heavy_active := 0.15
-@export var heavy_cooldown := 0.30
+@export var heavy_cooldown := 0.60
 @export var heavy_lunge := 220.0
 @export var heavy_reach := 62.0
 @export var heavy_hitstop := 0.07
@@ -74,15 +84,8 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var pogo_bounce_velocity := -780.0
 @export var pogo_resets_air_dash := true
 
-@export_group("Vitals & Stamina")
+@export_group("Vitals")
 @export var max_hp := 6
-@export var max_stamina := 100.0
-@export var light_stamina_cost := 0.0
-@export var heavy_stamina_cost := 25.0
-@export var dash_stamina_cost := 18.0
-@export var roll_stamina_cost := 18.0
-@export var stamina_regen_delay := 0.55
-@export var stamina_regen_rate := 28.0
 
 @export_group("Damage & Knockback")
 @export var hurt_invulnerability := 0.65
@@ -103,7 +106,6 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var pogo_shake := 0.12
 
 signal hp_changed(current: int, maximum: int)
-signal stamina_changed(current: float, maximum: float)
 signal died
 signal blessing_broken
 
@@ -116,7 +118,6 @@ signal blessing_broken
 @onready var attack_visual: Node2D = $AttackPivot/Hitbox/Visual
 
 var hp: int = 0
-var stamina: float = 0.0
 var is_invulnerable: bool = false
 
 var _facing := 1.0
@@ -131,8 +132,15 @@ var _dash_timer := 0.0
 var _dash_cooldown_timer := 0.0
 var _roll_timer := 0.0
 var _roll_cooldown_timer := 0.0
+var _heavy_cooldown_timer := 0.0
 var _is_low_hitbox := false
 var _last_dash_ratio := 0.0
+var _wall_dir := 0.0
+var _last_wall_dir := 0.0
+var _wall_coyote_timer := 0.0
+var _wall_jump_lock_timer := 0.0
+var _is_wall_sliding := false
+var _wall_dust_timer := 0.0
 
 var _buffer_light := 0.0
 var _buffer_heavy := 0.0
@@ -162,7 +170,6 @@ var _swing_tween: Tween
 var _hurt_invuln_timer := 0.0
 var _hurt_stun_timer := 0.0
 var _hurt_flash_timer := 0.0
-var _stamina_regen_timer := 0.0
 var _is_dead := false
 var _step_dust_timer := 0.0
 
@@ -178,22 +185,21 @@ func _ready() -> void:
 
 	var saved_hp: int = SceneTransition.get_saved_hp()
 	hp = clampi(saved_hp, 1, maxi(max_hp, 1)) if saved_hp > 0 else maxi(max_hp, 1)
-	var saved_stamina: float = SceneTransition.get_saved_stamina()
-	stamina = clampf(saved_stamina, 0.0, maxf(max_stamina, 0.0)) if saved_stamina >= 0.0 else maxf(max_stamina, 0.0)
 
 	_air_dashes_left = air_dashes_per_airtime
 	visual.set_placeholder_crouch(false)
 	_sync_facing_visuals()
 	_update_visual_state()
 	hp_changed.emit(hp, max_hp)
-	stamina_changed.emit(stamina, max_stamina)
-	SceneTransition.store_player_stats(hp, stamina)
+	SceneTransition.store_player_stats(hp)
 	reset_physics_interpolation()
 
 func refresh_unlocks() -> void:
 	has_dash = GameState.has_dash
 	has_roll = GameState.has_roll
 	has_blessing = GameState.has_blessing
+	if GameState.brother_weapon_1:
+		has_weapon = true
 	has_double_jump = false
 
 func _physics_process(delta: float) -> void:
@@ -221,8 +227,16 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		_coyote_timer = coyote_time
 		_air_dashes_left = air_dashes_per_airtime
+		_wall_dir = 0.0
+		_wall_coyote_timer = 0.0
+		_wall_jump_lock_timer = 0.0
+		_is_wall_sliding = false
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
+		_wall_dir = _detect_wall_dir()
+		if has_wall_jump and _wall_dir != 0.0 and not _is_low_hitbox:
+			_last_wall_dir = _wall_dir
+			_wall_coyote_timer = wall_coyote_time
 
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer_timer = jump_buffer_time
@@ -236,12 +250,13 @@ func _physics_process(delta: float) -> void:
 		_buffer_roll = roll_buffer_time
 
 	var direction := Input.get_axis("move_left", "move_right")
-	if direction != 0.0 and _attack_state == AttackState.NONE and _roll_timer <= 0.0 and _dash_timer <= 0.0:
+	if direction != 0.0 and _attack_state == AttackState.NONE and _roll_timer <= 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
 		_facing = signf(direction)
 	_sync_facing_visuals()
 
 	# Active Dash (horizontal burst, pauses gravity briefly)
 	if _dash_timer > 0.0:
+		_is_wall_sliding = false
 		_dash_timer = maxf(_dash_timer - delta, 0.0)
 		velocity = Vector2(_dash_direction * dash_speed, 0.0)
 		if _dash_timer == 0.0:
@@ -251,7 +266,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Trigger Dash (ground or limited mid-air dashes; cancels Roll & Attack cleanly)
-	if _buffer_dash > 0.0 and has_dash and _dash_cooldown_timer == 0.0 and _can_spend(dash_stamina_cost):
+	if _buffer_dash > 0.0 and has_dash and _dash_cooldown_timer == 0.0:
 		var grounded := is_on_floor()
 		if grounded or _air_dashes_left > 0:
 			_buffer_dash = 0.0
@@ -259,8 +274,8 @@ func _physics_process(delta: float) -> void:
 				_air_dashes_left -= 1
 			_cancel_roll_if_active()
 			_cancel_attack(true)
+			_reset_wall_state()
 			_set_low_hitbox(false)
-			_spend_stamina(dash_stamina_cost)
 			_dash_direction = _facing
 			_dash_timer = dash_duration
 			_dash_cooldown_timer = dash_cooldown
@@ -274,10 +289,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	# Trigger Roll (grounded only, brief i-frames + low hitbox; cancels Attack cleanly)
-	if _buffer_roll > 0.0 and has_roll and is_on_floor() and _roll_timer == 0.0 and _roll_cooldown_timer == 0.0 and _can_spend(roll_stamina_cost):
+	if _buffer_roll > 0.0 and has_roll and is_on_floor() and _roll_timer == 0.0 and _roll_cooldown_timer == 0.0:
 		_buffer_roll = 0.0
 		_cancel_attack(true)
-		_spend_stamina(roll_stamina_cost)
 		_roll_direction = _facing
 		_roll_timer = roll_duration
 		_roll_cooldown_timer = roll_cooldown
@@ -299,8 +313,16 @@ func _physics_process(delta: float) -> void:
 		elif _is_low_hitbox:
 			_set_low_hitbox(false)
 
-	# Jump (coyote + buffered; double jump intentionally absent)
-	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+	# Wall slide (only when enabled, airborne, falling, and pressing into the wall)
+	if has_wall_jump and not is_on_floor() and _wall_dir != 0.0 and not _is_low_hitbox and velocity.y > 0.0 and _roll_timer <= 0.0 and _attack_state == AttackState.NONE and (direction * _wall_dir > 0.1):
+		_is_wall_sliding = true
+		velocity.y = minf(velocity.y, wall_slide_max_speed)
+		_tick_wall_slide_dust(delta)
+	else:
+		_is_wall_sliding = false
+
+	# Jump (coyote + buffered; wall jump when enabled; double jump intentionally absent)
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not _is_wall_sliding:
 		if not _is_low_hitbox or _can_stand_up():
 			_cancel_roll_if_active()
 			velocity.y = jump_velocity
@@ -308,15 +330,29 @@ func _physics_process(delta: float) -> void:
 			_jump_buffer_timer = 0.0
 			_set_low_hitbox(false)
 			_on_jumped()
+	elif _jump_buffer_timer > 0.0 and has_wall_jump and not is_on_floor() and _wall_coyote_timer > 0.0 and not _is_low_hitbox:
+		var push_dir := -_last_wall_dir
+		_cancel_attack(true)
+		velocity = Vector2(push_dir * wall_jump_velocity.x, wall_jump_velocity.y)
+		_facing = push_dir
+		_wall_jump_lock_timer = wall_jump_lock_time
+		_wall_coyote_timer = 0.0
+		_coyote_timer = 0.0
+		_jump_buffer_timer = 0.0
+		_is_wall_sliding = false
+		_sync_facing_visuals()
+		_on_jumped()
 
 	if Input.is_action_just_released("jump") and velocity.y < 0.0:
 		velocity.y *= jump_cut
 
-	# Horizontal control (crouch slow, attack locks: windup brakes, active keeps lunge)
+	# Horizontal control (crouch slow, wall-jump lock, attack locks: windup brakes, active keeps lunge)
 	if _roll_timer <= 0.0:
 		if _attack_state == AttackState.WINDUP:
 			velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
 		elif _attack_state == AttackState.ACTIVE:
+			pass
+		elif _wall_jump_lock_timer > 0.0:
 			pass
 		else:
 			var target_speed := speed * crouch_speed_multiplier if _is_low_hitbox else speed
@@ -363,7 +399,7 @@ func _update_attack(delta: float) -> void:
 			if _attack_kind == AttackKind.LIGHT and _buffer_light > 0.0 and _combo_index >= 0 and _combo_index < 2:
 				if _try_start_light():
 					return
-			if _buffer_heavy > 0.0 and _try_start_heavy():
+			if _attack_kind == AttackKind.LIGHT and _buffer_heavy > 0.0 and _try_start_heavy():
 				return
 			_attack_timer = maxf(_attack_timer - delta, 0.0)
 			if _attack_timer <= 0.0:
@@ -372,15 +408,12 @@ func _update_attack(delta: float) -> void:
 func _try_start_light() -> bool:
 	if _roll_timer > 0.0 or _dash_timer > 0.0:
 		return false
-	if not _can_spend(light_stamina_cost):
-		_buffer_light = 0.0
-		return false
 	_buffer_light = 0.0
-	_spend_stamina(light_stamina_cost)
 	if not is_on_floor():
 		_combo_index = -1
 		_combo_window_timer = 0.0
-		var dir := AttackDir.DOWN if air_down_attack_enabled and Input.is_action_pressed("crouch") else AttackDir.HORIZONTAL
+		var can_down_air := air_down_attack_enabled and has_weapon
+		var dir := AttackDir.DOWN if can_down_air and Input.is_action_pressed("crouch") else AttackDir.HORIZONTAL
 		var dmg := air_down_attack_damage if dir == AttackDir.DOWN else air_attack_damage
 		var kb := air_down_attack_knockback if dir == AttackDir.DOWN else air_attack_knockback
 		_start_attack(AttackKind.LIGHT, dir, dmg, kb, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 54.0, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.04, -1)
@@ -398,13 +431,9 @@ func _try_start_light() -> bool:
 	return true
 
 func _try_start_heavy() -> bool:
-	if _roll_timer > 0.0 or _dash_timer > 0.0:
-		return false
-	if not _can_spend(heavy_stamina_cost):
-		_buffer_heavy = 0.0
+	if _roll_timer > 0.0 or _dash_timer > 0.0 or _heavy_cooldown_timer > 0.0:
 		return false
 	_buffer_heavy = 0.0
-	_spend_stamina(heavy_stamina_cost)
 	_combo_index = -1
 	_combo_window_timer = 0.0
 	_start_attack(AttackKind.HEAVY, AttackDir.HORIZONTAL, heavy_damage, heavy_knockback, heavy_windup, heavy_active, heavy_cooldown, heavy_reach, heavy_hitstop, heavy_shake, Color(1.0, 0.4, 0.2), heavy_lunge, 0.0, -1)
@@ -464,6 +493,8 @@ func _enter_attack_active() -> void:
 func _enter_attack_cooldown() -> void:
 	_attack_state = AttackState.COOLDOWN
 	_attack_timer = _attack_cooldown_time
+	if _attack_is_heavy:
+		_heavy_cooldown_timer = _attack_cooldown_time
 	attack_shape.set_deferred("disabled", true)
 	_hide_swing_visual()
 	visual.set_pose()
@@ -575,6 +606,7 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false) -> bool:
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_reset_wall_state()
 	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = hurt_stun_duration
@@ -602,6 +634,7 @@ func _trigger_blessing_break(knockback: Vector2) -> void:
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_reset_wall_state()
 	_clear_buffers()
 	_hurt_stun_timer = hurt_stun_duration
 	_hurt_invuln_timer = maxf(hurt_invulnerability, blessing_break_invulnerability)
@@ -619,17 +652,13 @@ func heal(amount: int) -> void:
 		return
 	_set_hp(hp + amount)
 
-func restore_stamina(amount: float) -> void:
-	if _is_dead or amount <= 0.0:
-		return
-	_change_stamina(stamina + amount)
-
 func begin_transition() -> void:
 	if _is_dead:
 		return
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_reset_wall_state()
 	_clear_buffers()
 	_set_low_hitbox(false)
 	_jump_buffer_timer = 0.0
@@ -642,6 +671,9 @@ func is_alive() -> bool:
 func get_facing() -> float:
 	return _facing
 
+func is_wall_sliding() -> bool:
+	return _is_wall_sliding
+
 func _die() -> void:
 	if _is_dead:
 		return
@@ -649,6 +681,7 @@ func _die() -> void:
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
+	_reset_wall_state()
 	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = 0.0
@@ -672,6 +705,9 @@ func _apply_gravity(delta: float) -> void:
 func _tick_status_timers(delta: float) -> void:
 	_dash_cooldown_timer = maxf(_dash_cooldown_timer - delta, 0.0)
 	_roll_cooldown_timer = maxf(_roll_cooldown_timer - delta, 0.0)
+	_heavy_cooldown_timer = maxf(_heavy_cooldown_timer - delta, 0.0)
+	_wall_coyote_timer = maxf(_wall_coyote_timer - delta, 0.0)
+	_wall_jump_lock_timer = maxf(_wall_jump_lock_timer - delta, 0.0)
 	_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
 	_buffer_light = maxf(_buffer_light - delta, 0.0)
 	_buffer_heavy = maxf(_buffer_heavy - delta, 0.0)
@@ -683,10 +719,6 @@ func _tick_status_timers(delta: float) -> void:
 		_hurt_flash_timer = maxf(_hurt_flash_timer - delta, 0.0)
 		if _hurt_flash_timer <= 0.0 and not _is_dead:
 			visual.set_flash(false)
-	if _stamina_regen_timer > 0.0:
-		_stamina_regen_timer = maxf(_stamina_regen_timer - delta, 0.0)
-	elif not _is_dead and max_stamina > 0.0 and stamina < max_stamina:
-		_change_stamina(stamina + stamina_regen_rate * delta)
 
 func _update_visual_state() -> void:
 	var alpha := 1.0
@@ -716,24 +748,28 @@ func _set_hp(new_hp: int) -> void:
 		return
 	hp = clamped
 	hp_changed.emit(hp, max_hp)
-	SceneTransition.store_player_stats(hp, stamina)
+	SceneTransition.store_player_stats(hp)
 
-func _change_stamina(new_value: float) -> void:
-	var clamped := clampf(new_value, 0.0, maxf(max_stamina, 0.0))
-	if is_equal_approx(clamped, stamina):
-		return
-	stamina = clamped
-	stamina_changed.emit(stamina, max_stamina)
-	SceneTransition.store_player_stats(hp, stamina)
+func _detect_wall_dir() -> float:
+	if not is_on_wall_only():
+		return 0.0
+	var normal := get_wall_normal()
+	if absf(normal.x) <= 0.7:
+		return 0.0
+	return -signf(normal.x)
 
-func _can_spend(cost: float) -> bool:
-	return cost <= 0.0 or stamina >= cost
+func _reset_wall_state() -> void:
+	_wall_dir = 0.0
+	_wall_coyote_timer = 0.0
+	_wall_jump_lock_timer = 0.0
+	_is_wall_sliding = false
+	_wall_dust_timer = 0.0
 
-func _spend_stamina(cost: float) -> void:
-	if cost <= 0.0:
-		return
-	_change_stamina(stamina - cost)
-	_stamina_regen_timer = stamina_regen_delay
+func _tick_wall_slide_dust(delta: float) -> void:
+	_wall_dust_timer = maxf(_wall_dust_timer - delta, 0.0)
+	if _wall_dust_timer <= 0.0:
+		_wall_dust_timer = wall_slide_dust_interval
+		VfxHelper.dust_puff(_vfx_parent(), global_position + Vector2(_wall_dir * 24.0, 8.0), -_wall_dir, 0.45)
 
 func _clear_buffers() -> void:
 	_buffer_light = 0.0

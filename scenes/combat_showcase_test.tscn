@@ -58,18 +58,12 @@ position = Vector2(430, -24)
 pickup_type = "heal"
 pickup_amount = 2
 
-[node name="CrateStamina" parent="." instance=ExtResource("5_crate")]
-position = Vector2(500, -24)
-max_hp = 1
-pickup_type = "stamina"
-pickup_amount = 40.0
-pickup_color = Color(0.4, 0.72, 1, 1)
-
 [node name="CratePlain" parent="." instance=ExtResource("5_crate")]
 position = Vector2(570, -24)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(180, -42)
+has_wall_jump = true
 
 [node name="CinderStalker" parent="." instance=ExtResource("2_stalker")]
 position = Vector2(920, -36)

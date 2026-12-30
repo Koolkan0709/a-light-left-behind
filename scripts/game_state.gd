@@ -32,7 +32,6 @@ var audio_master := 80.0
 var audio_sfx := 80.0
 var audio_music := 55.0
 var screen_shake := 100.0
-var show_stamina := true
 
 func reset_to_new_game() -> void:
 	has_dash = false
@@ -136,8 +135,6 @@ func set_setting(key: String, value: Variant) -> void:
 			audio_music = clampf(float(value), 0.0, 100.0)
 		"screen_shake":
 			screen_shake = clampf(float(value), 0.0, 100.0)
-		"show_stamina":
-			show_stamina = bool(value)
 		_:
 			return
 	settings_changed.emit()
@@ -162,7 +159,6 @@ func to_dict() -> Dictionary:
 			"sfx": audio_sfx,
 			"music": audio_music,
 			"screen_shake": screen_shake,
-			"show_stamina": show_stamina,
 		},
 	}
 
@@ -195,6 +191,5 @@ func from_dict(data: Dictionary) -> bool:
 		audio_sfx = clampf(float(a.get("sfx", 80.0)), 0.0, 100.0)
 		audio_music = clampf(float(a.get("music", 55.0)), 0.0, 100.0)
 		screen_shake = clampf(float(a.get("screen_shake", 100.0)), 0.0, 100.0)
-		show_stamina = bool(a.get("show_stamina", true))
 	settings_changed.emit()
 	return true

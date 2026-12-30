@@ -40,7 +40,6 @@ func _run() -> void:
 	_check(attack_hitbox.collision_mask == 4, "player hitbox masks enemy layer 3")
 	_check((player.get_node("AttackPivot/Hitbox/CollisionShape2D") as CollisionShape2D).disabled, "player hitbox starts disabled")
 
-	player._change_stamina(100.0)
 	var first_hit: bool = player.take_damage(1, Vector2.ZERO)
 	var second_hit: bool = player.take_damage(1, Vector2.ZERO)
 	_check(first_hit and not second_hit, "hurt applies once then i-frames block")
@@ -149,7 +148,9 @@ func _run() -> void:
 		await get_tree().physics_frame
 		guard_none += 1
 
-	# Heavy: windup anticipation before the active hitbox, costs stamina.
+	# Heavy: 0.30 s windup anticipation before the active hitbox, 0.60 s cooldown.
+	_check(is_equal_approx(p.heavy_windup, 0.30) and is_equal_approx(p.heavy_cooldown, 0.60), "heavy attack exports 0.30s windup and 0.60s cooldown")
+	_check(p.get("stamina") == null and p.get("max_stamina") == null, "stamina is removed from player")
 	p._buffer_heavy = 0.2
 	for i in 20:
 		await get_tree().physics_frame
@@ -157,16 +158,41 @@ func _run() -> void:
 			break
 	_check(p._attack_state == Player.AttackState.WINDUP, "heavy starts in windup")
 	_check(not p.is_attack_active(), "heavy windup is not active")
-	_check(p.stamina < p.max_stamina - 20.0, "heavy spends stamina")
 	guard = 0
-	while not p.is_attack_active() and guard < 40:
+	while not p.is_attack_active() and guard < 60:
 		await get_tree().physics_frame
 		guard += 1
 	_check(p.is_attack_active() and p._attack_kind == Player.AttackKind.HEAVY, "heavy becomes active after windup")
 	guard = 0
+	while p._attack_state != Player.AttackState.COOLDOWN and guard < 60:
+		await get_tree().physics_frame
+		guard += 1
+	_check(p._heavy_cooldown_timer > 0.4, "heavy enters full cooldown timer")
+	p._buffer_heavy = 0.1
+	await get_tree().physics_frame
+	_check(p._attack_state == Player.AttackState.COOLDOWN, "heavy cooldown cannot be canceled into another heavy")
+	p._buffer_heavy = 0.0
+	guard = 0
 	while p._attack_state != Player.AttackState.NONE and guard < 120:
 		await get_tree().physics_frame
 		guard += 1
+
+	# Down-air requires a weapon.
+	p.has_weapon = false
+	p.global_position = Vector2(-100, -200)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	Input.action_press("crouch")
+	p._buffer_light = 0.2
+	for i in 6:
+		await get_tree().physics_frame
+		if p._attack_state != Player.AttackState.NONE:
+			break
+	Input.action_release("crouch")
+	_check(p._attack_dir == Player.AttackDir.HORIZONTAL, "down air attack is disabled without a weapon")
+	p._cancel_attack(true)
+	p.has_weapon = true
+	await get_tree().physics_frame
 
 	# Down-air pogo: bounce off a dummy and damage it once.
 	var pogo_dummy: EnemyBase = load("res://scenes/dummy_enemy.tscn").instantiate()
@@ -217,7 +243,6 @@ func _run() -> void:
 	p._cancel_dash_if_active()
 	p.global_position = Vector2(450, -42)
 	p.velocity = Vector2.ZERO
-	p.stamina = p.max_stamina
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	Input.action_press("crouch")
@@ -243,13 +268,42 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_check(not p.is_low_hitbox(), "stands up once ceiling is clear")
 
+	# Wall slide and wall jump (gated by has_wall_jump, not clobbered by GameState refresh).
+	p.has_wall_jump = true
+	p.refresh_unlocks()
+	_check(p.has_wall_jump, "refresh_unlocks does not clobber has_wall_jump")
+	var wj_wall := StaticBody2D.new()
+	wj_wall.collision_layer = 1
+	var wj_shape := CollisionShape2D.new()
+	var wj_rect := RectangleShape2D.new()
+	wj_rect.size = Vector2(40, 400)
+	wj_shape.shape = wj_rect
+	wj_wall.add_child(wj_shape)
+	wj_wall.position = Vector2(540, -200)
+	add_child(wj_wall)
+	p.global_position = Vector2(494, -220)
+	p.velocity = Vector2(0.0, 400.0)
+	Input.action_press("move_right")
+	for i in 6:
+		await get_tree().physics_frame
+	_check(p.is_wall_sliding() and p.velocity.y <= p.wall_slide_max_speed + 1.0, "wall slide clamps fall speed")
+	Input.action_press("jump")
+	for i in 3:
+		await get_tree().physics_frame
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	_check(p.velocity.x < -200.0 and p.velocity.y < -300.0, "wall jump kicks player away and upward (got %s)" % str(p.velocity))
+	wj_wall.queue_free()
+	p.has_wall_jump = false
+	p._reset_wall_state()
+	await get_tree().physics_frame
+
 	# --- Phase C: VFX, breakable crate, 3 invented enemies ---
 	p._cancel_attack(true)
 	p._buffer_dash = 0.0
 	p._cancel_dash_if_active()
 	p.global_position = Vector2(-300, -42)
 	p.velocity = Vector2.ZERO
-	p.stamina = p.max_stamina
 	p._set_hp(p.max_hp - 2)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -293,15 +347,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_check(is_instance_valid(full_orb) and p.hp == p.max_hp, "heal orb is not wasted at full hp")
 	full_orb.queue_free()
-	p._change_stamina(20.0)
-	var stamina_orb := PickupOrb.new()
-	stamina_orb.pickup_type = "stamina"
-	stamina_orb.amount = 2
-	add_child(stamina_orb)
-	stamina_orb.global_position = p.global_position
-	for i in 8:
-		await get_tree().physics_frame
-	_check(p.stamina > 25.0 and not is_instance_valid(stamina_orb), "stamina orb refills only when missing")
+	_check(p.get_node("HUD").get_node_or_null("Root/TopLeft/StaminaBar") == null, "HUD stamina bar is removed")
 
 	var stalker: CinderStalker = load("res://scenes/cinder_stalker.tscn").instantiate()
 	add_child(stalker)
@@ -587,18 +633,16 @@ func _run_phase_e_checks(p: Player) -> void:
 	GameState.max_hp = 8
 	GameState.audio_master = 42.0
 	GameState.screen_shake = 35.0
-	GameState.show_stamina = false
 	_check(SaveManager.save_game(), "SaveManager writes a save file")
 	_check(SaveManager.has_save(), "SaveManager reports the save file")
 	GameState.reset_defaults()
 	GameState.audio_master = 100.0
-	GameState.show_stamina = true
 	_check(SaveManager.load_game(), "SaveManager loads a valid save")
 	_check(GameState.has_blessing and GameState.brother_weapon_1 and GameState.brother_weapon_2, "save round-trip restores abilities")
 	_check(GameState.is_channel_active("gate_e"), "save round-trip restores solved gates")
 	_check(GameState.max_hp == 8, "save round-trip restores max HP")
 	_check(is_equal_approx(GameState.audio_master, 42.0) and is_equal_approx(GameState.screen_shake, 35.0), "save round-trip restores settings")
-	_check(not GameState.show_stamina, "save round-trip restores stamina toggle")
+	_check(not GameState.to_dict().get("audio", {}).has("show_stamina"), "save data no longer includes show_stamina")
 
 	# Saves are refused while a transition is busy.
 	SceneTransition._busy = true
@@ -616,15 +660,11 @@ func _run_phase_e_checks(p: Player) -> void:
 	SaveManager.save_path = original_save_path
 	GameState.reset_defaults()
 
-	# Field settings reach the HUD stamina bar and camera shake.
+	# Field settings reach camera shake; stamina bar stays removed.
 	var hud := p.get_node_or_null("HUD")
 	_check(hud != null, "player HUD exists for settings wiring")
 	if hud != null:
-		var stamina_bar := hud.get_node_or_null("Root/TopLeft/StaminaBar") as Control
-		GameState.set_setting("show_stamina", false)
-		_check(stamina_bar != null and not stamina_bar.visible, "stamina toggle hides the HUD stamina bar")
-		GameState.set_setting("show_stamina", true)
-		_check(stamina_bar != null and stamina_bar.visible, "stamina toggle shows the HUD stamina bar")
+		_check(hud.get_node_or_null("Root/TopLeft/StaminaBar") == null, "HUD has no stamina bar")
 	var cam := p.get_node_or_null("Camera2D") as CameraFeedback
 	_check(cam != null, "player camera feedback exists")
 	if cam != null:
@@ -735,9 +775,8 @@ func _run_phase_e_checks(p: Player) -> void:
 	add_child(shrine)
 	await get_tree().process_frame
 	p._set_hp(2)
-	p._change_stamina(-60.0)
 	shrine._try_activate(p)
-	_check(p.hp == p.max_hp and is_equal_approx(p.stamina, p.max_stamina), "checkpoint shrine heals HP and stamina")
+	_check(p.hp == p.max_hp, "checkpoint shrine heals HP")
 	_check(shrine.is_lit(), "checkpoint shrine lights up after activation")
 	_check(GameState.checkpoint_id == "TestShrine" and SaveManager.has_save(), "checkpoint shrine saves checkpoint")
 	shrine.queue_free()
@@ -982,6 +1021,22 @@ func _run_phase_g_checks(p: Player) -> void:
 	var title_script: Script = load("res://scripts/title_screen.gd")
 	var title_constants: Dictionary = title_script.get_script_constant_map() if title_script != null else {}
 	_check(String(title_constants.get("START_SCENE", "")) == "res://scenes/world/town_start.tscn", "New Game starts at town_start.tscn")
+	_check(p.camera.zoom.is_equal_approx(Vector2(1.5, 1.5)), "player Camera2D zoom is (1.5, 1.5)")
+	for action_name in ["move_left", "move_right", "jump", "crouch", "light_attack", "heavy_attack", "dash", "roll", "interact", "pause"]:
+		_check(InputMap.has_action(action_name), "InputMap has action: %s" % action_name)
+		var has_pad := false
+		for ev in InputMap.action_get_events(action_name):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				has_pad = true
+				break
+		_check(has_pad, "action has gamepad binding: %s" % action_name)
+	var showcase: Node = _load_unadded("res://scenes/combat_showcase_test.tscn")
+	_check(showcase != null, "combat showcase loads")
+	if showcase != null:
+		var sp := showcase.get_node_or_null("Player") as Player
+		_check(sp != null and sp.has_wall_jump, "combat showcase enables has_wall_jump")
+		_check(showcase.get_node_or_null("CrateStamina") == null, "combat showcase removes stamina crate")
+		showcase.free()
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale is normal after all system checks")
 	_check(not get_tree().paused, "tree is unpaused after all system checks")
 	SceneTransition.cancel_hitstop()

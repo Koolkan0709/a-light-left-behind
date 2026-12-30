@@ -3,10 +3,10 @@ extends StaticBody2D
 
 ## Targetable crate on collision layer 1 + 3 (solid world + player_attack
 ## target). Breaks in a few hits, bursts diegetically and drops an optional
-## heal or stamina orb.
+## orb.
 
 @export var max_hp := 2
-@export var pickup_type := "none"  # "none" | "heal" | "stamina"
+@export var pickup_type := "none"  # "none" | "heal"
 @export var pickup_amount := 1
 @export var pickup_color := Color(0.45, 0.95, 0.55, 1.0)
 @export var flash_duration := 0.06
@@ -70,7 +70,7 @@ func _break() -> void:
 	call_deferred("queue_free")
 
 func _spawn_pickup() -> void:
-	if pickup_type == "none" or pickup_type.is_empty():
+	if pickup_type != "heal":
 		return
 	var parent := _vfx_parent()
 	if parent == null:

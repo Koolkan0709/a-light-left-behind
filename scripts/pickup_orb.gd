@@ -1,10 +1,10 @@
 class_name PickupOrb
 extends Area2D
 
-## Small consumable orb (heal shard or stamina refill). Only consumed when the
-## player can actually benefit, so full HP/stamina never wastes it.
+## Small consumable orb (heal shard). Only consumed when the player can
+## actually benefit, so full HP never wastes it.
 
-@export var pickup_type := "heal"  # "heal" or "stamina"
+@export var pickup_type := "heal"
 @export var amount := 1
 @export var color := Color(0.45, 0.95, 0.55, 1.0)
 @export var lifetime := 0.0  # 0 = stays until collected or room unload
@@ -55,13 +55,6 @@ func _try_collect(body: Node2D) -> void:
 				return
 			if body.has_method("heal"):
 				body.call("heal", amount)
-		"stamina":
-			var st_value: Variant = body.get("stamina")
-			var max_st_value: Variant = body.get("max_stamina")
-			if st_value == null or max_st_value == null or float(st_value) >= float(max_st_value) - 0.5:
-				return
-			if body.has_method("restore_stamina"):
-				body.call("restore_stamina", float(amount))
 		_:
 			return
 	_collected = true

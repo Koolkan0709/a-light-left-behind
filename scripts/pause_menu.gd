@@ -1,8 +1,8 @@
 extends CanvasLayer
 
-## Persistent pause overlay (autoload scene). Toggles with Esc, pauses the
-## scene tree, and never touches Engine.time_scale itself: hit-stop is cancelled
-## through SceneTransition so it stays the single time-scale owner.
+## Persistent pause overlay (autoload scene). Toggles with Esc or Start,
+## pauses the scene tree, and never touches Engine.time_scale itself: hit-stop
+## is cancelled through SceneTransition so it stays the single time-scale owner.
 
 const TITLE_SCENE_PATH := "res://scenes/title_screen.tscn"
 
@@ -31,13 +31,16 @@ func _play_ui_click() -> void:
 	AudioManager.play_sfx("ui_click")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("pause"):
 		if _open:
 			get_viewport().set_input_as_handled()
 			close_pause()
 		elif _can_pause():
 			get_viewport().set_input_as_handled()
 			open_pause()
+	elif _open and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_pause()
 
 func _can_pause() -> bool:
 	var tree := get_tree()

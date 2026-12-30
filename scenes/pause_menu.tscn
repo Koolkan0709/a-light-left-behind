@@ -92,19 +92,20 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.82, 0.86, 1)
 theme_override_font_sizes/font_size = 17
-text = "Move: A / D or Arrows
-Jump: W / Space / Up
-Crouch: S / Down
-Light Attack: J / Left Mouse
-Heavy Attack: K / Right Mouse
-Dash: L / Shift
-Roll: C / Q
-Pause: Esc"
+text = "Move: A / D, Arrows, Left Stick / D-Pad
+Jump: W / Space / Up, Pad A
+Crouch: S / Down, Pad Down
+Interact: E, D-Pad Up / LT
+Light Attack: J / Left Mouse, Pad X
+Heavy Attack: K / Right Mouse, Pad Y
+Dash: L / Shift, Pad RB / RT
+Roll: C / Q, Pad B / LB
+Pause: Esc / Pad Start"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Root/Center/Panel"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.56, 0.56, 0.62, 1)
 theme_override_font_sizes/font_size = 14
-text = "Esc: Resume    Up / Down: Navigate    Enter / A: Confirm"
+text = "Esc / Start: Resume    Up / Down: Navigate    Enter / A: Confirm"
 horizontal_alignment = 1

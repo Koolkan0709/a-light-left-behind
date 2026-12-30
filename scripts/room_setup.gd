@@ -58,3 +58,4 @@ func _ready() -> void:
 	if cam.has_method("reset_shake"):
 		cam.call("reset_shake")
 	cam.reset_smoothing()
+	cam.reset_physics_interpolation()

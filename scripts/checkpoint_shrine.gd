@@ -1,7 +1,7 @@
 class_name CheckpointShrine
 extends Area2D
 
-## Diegetic lantern shrine: stepping into it heals HP/stamina, saves a
+## Diegetic lantern shrine: stepping into it heals HP, saves a
 ## checkpoint through SaveManager and shows a non-blocking "Saved" toast.
 
 @export var checkpoint_id := "Shrine"
@@ -56,9 +56,6 @@ func _try_activate(body: Node2D) -> void:
 	var healed := false
 	if body.has_method("heal") and int(body.get("hp")) < int(body.get("max_hp")):
 		body.call("heal", int(body.get("max_hp")))
-		healed = true
-	if body.has_method("restore_stamina") and float(body.get("stamina")) < float(body.get("max_stamina")):
-		body.call("restore_stamina", float(body.get("max_stamina")))
 		healed = true
 	var saved: bool = SaveManager.save_checkpoint(_scene_path(), checkpoint_id, global_position + respawn_offset)
 	if saved:

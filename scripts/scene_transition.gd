@@ -14,7 +14,6 @@ var _busy := false
 var _fade_layer: CanvasLayer
 var _fade_rect: ColorRect
 var _saved_hp := -1
-var _saved_stamina := -1.0
 var _hitstop_until_usec := 0
 var _hitstop_prev_scale := 1.0
 
@@ -35,19 +34,14 @@ func _exit_tree() -> void:
 
 # --- Persistent player stats -------------------------------------------------
 
-func store_player_stats(hp: int, stamina: float) -> void:
+func store_player_stats(hp: int) -> void:
 	_saved_hp = hp
-	_saved_stamina = stamina
 
 func get_saved_hp() -> int:
 	return _saved_hp
 
-func get_saved_stamina() -> float:
-	return _saved_stamina
-
 func restore_full_stats() -> void:
 	_saved_hp = -1
-	_saved_stamina = -1.0
 
 # --- Hit-stop ----------------------------------------------------------------
 
@@ -145,6 +139,7 @@ func teleport_player(player: Node, target: Vector2) -> void:
 			if cam.has_method("reset_shake"):
 				cam.call("reset_shake")
 			cam.reset_smoothing()
+			cam.reset_physics_interpolation()
 	await get_tree().process_frame
 	await _fade_to(0.0, 0.14)
 	_busy = false
