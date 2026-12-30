@@ -6,14 +6,15 @@
     }
   },
   "permissions": [
-    { "action": "shell", "resource": "*", "effect": "ask" },
-    { "action": "shell", "resource": "git status *", "effect": "allow" },
-    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "*", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "external_directory", "resource": "C:/KG/softwares/*", "effect": "allow" },
     { "action": "shell", "resource": "git commit *", "effect": "deny" },
     { "action": "shell", "resource": "git push *", "effect": "deny" },
     { "action": "shell", "resource": "git checkout *", "effect": "deny" },
+    { "action": "shell", "resource": "git restore *", "effect": "deny" },
     { "action": "shell", "resource": "git reset *", "effect": "deny" },
     { "action": "shell", "resource": "git clean *", "effect": "deny" },
-    { "action": "external_directory", "resource": "*", "effect": "ask" }
+    { "action": "shell", "resource": "git stash *", "effect": "deny" }
   ]
 }
