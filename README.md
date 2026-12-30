@@ -48,8 +48,8 @@ Down-air attack pogo-bounces off enemies and bounces once per swing.
 
 ```text
 town_start <-> road_to_castle <-> monk_journey <-> monk_sanctum
-    <-> scroll_test <-> castle_gate <-> castle_interior_test
-    <-> boss_arena_test  (boss exit -> castle_interior_test)
+	<-> scroll_test <-> castle_gate <-> castle_interior_test
+	<-> boss_arena_test  (boss exit -> castle_interior_test)
 castle_interior_test (VaultDoor, unlocked by boss victory) <-> empty_vault_end
 ```
 
