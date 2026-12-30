@@ -57,7 +57,8 @@ func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	if _dead or amount <= 0:
 		return false
 	hp = maxi(hp - amount, 0)
-	velocity.x = knockback_x * knockback_multiplier * (1.25 if is_heavy else 1.0)
+	if _allows_knockback(is_heavy):
+		velocity.x = knockback_x * knockback_multiplier * (1.25 if is_heavy else 1.0)
 	if flash_duration > 0.0:
 		_flash_timer = flash_duration
 		if _visual != null:
@@ -84,8 +85,12 @@ func _tick_flash(delta: float) -> void:
 	if _flash_timer <= 0.0 and _visual != null:
 		_visual.set_flash(false)
 
+func _allows_knockback(is_heavy: bool) -> bool:
+	# Default: heavy hits shove, light hits never do. Patrol/IronPenitent/Boss override.
+	return is_heavy
+
 func _tick_contact_damage() -> void:
-	if _dead or contact_damage <= 0 or _contact_hitbox == null:
+	if _dead or contact_damage <= 0 or _contact_hitbox == null or not _contact_hitbox.monitoring:
 		return
 	for body in _contact_hitbox.get_overlapping_bodies():
 		if not body.has_method("take_damage") or not body.has_method("is_alive"):

@@ -4,10 +4,10 @@
 [ext_resource type="Script" path="res://scripts/iron_penitent.gd" id="2_script"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
-size = Vector2(64, 104)
+size = Vector2(64, 208)
 
 [sub_resource type="RectangleShape2D" id="Shape_contact"]
-size = Vector2(64, 104)
+size = Vector2(64, 208)
 
 [sub_resource type="RectangleShape2D" id="Shape_slam"]
 size = Vector2(96, 76)
@@ -22,21 +22,21 @@ knockback_friction = 2600.0
 
 [node name="Visual" parent="."]
 base_color = Color(0.34, 0.4, 0.52, 1)
-stand_rect_size = Vector2(64, 104)
-stand_rect_pos = Vector2(-32, -52)
+stand_rect_size = Vector2(64, 208)
+stand_rect_pos = Vector2(-32, -104)
 
 [node name="ColorRect" parent="Visual"]
 offset_left = -32.0
-offset_top = -52.0
+offset_top = -104.0
 offset_right = 32.0
-offset_bottom = 52.0
+offset_bottom = 104.0
 color = Color(0.34, 0.4, 0.52, 1)
 
 [node name="GuardPlate" type="ColorRect" parent="Visual"]
 offset_left = 24.0
-offset_top = -44.0
+offset_top = -92.0
 offset_right = 40.0
-offset_bottom = 40.0
+offset_bottom = 84.0
 color = Color(0.68, 0.72, 0.8, 1)
 
 [node name="CollisionShape2D" parent="."]

@@ -3,7 +3,7 @@ extends EnemyBase
 
 ## Armored slammer. Front guard chips non-heavy hits to guard_chip_damage and
 ## ignores stagger; a front heavy hit breaks the guard for a long punish
-## window; any hit from behind deals full damage and staggers.
+## window; any hit from behind deals full damage. Never knocked back or staggered.
 
 enum State { IDLE, ADVANCE, TELEGRAPH, SLAM, RECOVER, GUARD_BROKEN, STAGGER, DEAD }
 
@@ -30,6 +30,7 @@ enum State { IDLE, ADVANCE, TELEGRAPH, SLAM, RECOVER, GUARD_BROKEN, STAGGER, DEA
 @export var slam_lunge := 120.0
 @export var slam_reach := 78.0
 @export var slam_size := Vector2(96, 76)
+const BODY_HALF_HEIGHT := 104.0
 @export var telegraph_tint := Color(1.0, 0.6, 0.3)
 
 @onready var _attack_hitbox: Area2D = $AttackHitbox
@@ -77,6 +78,9 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			pass
 
+func _allows_knockback(_is_heavy: bool) -> bool:
+	return false
+
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	if _dead or amount <= 0:
 		return false
@@ -90,10 +94,7 @@ func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 				_enter_guard_broken()
 			return heavy_hit
 		return super.take_damage(mini(amount, guard_chip_damage), knockback_x, false)
-	var rear_hit := super.take_damage(amount, knockback_x, is_heavy)
-	if rear_hit and not _dead:
-		_enter_stagger(is_heavy)
-	return rear_hit
+	return super.take_damage(amount, knockback_x, is_heavy)
 
 func _die() -> void:
 	_state = State.DEAD
@@ -181,22 +182,24 @@ func _apply_slam_geometry() -> void:
 	var rect := _attack_shape.shape as RectangleShape2D
 	if rect != null:
 		rect.size = slam_size
-	_attack_shape.position.x = _facing * slam_reach
-	_attack_visual.position.x = _facing * slam_reach
+	var slam_offset := Vector2(_facing * slam_reach, BODY_HALF_HEIGHT - slam_size.y * 0.5)
+	_attack_shape.position = slam_offset
+	_attack_visual.position = slam_offset
 
 func _tick_slam(delta: float) -> void:
 	_state_timer = maxf(_state_timer - delta, 0.0)
 	_apply_gravity(delta)
 	velocity.x = _facing * slam_lunge
 	move_and_slide()
-	for body in _attack_hitbox.get_overlapping_bodies():
-		if body == null or not is_instance_valid(body) or body in _hit_bodies:
-			continue
-		if not body.has_method("take_damage"):
-			continue
-		_hit_bodies.append(body as Node2D)
-		body.call("take_damage", slam_damage, Vector2(_facing * slam_knockback, slam_lift))
-		VfxHelper.dust_puff(_vfx_parent(), global_position + Vector2(_facing * slam_reach, 40.0), 0.0, 1.2)
+	if _attack_hitbox.monitoring:
+		for body in _attack_hitbox.get_overlapping_bodies():
+			if body == null or not is_instance_valid(body) or body in _hit_bodies:
+				continue
+			if not body.has_method("take_damage"):
+				continue
+			_hit_bodies.append(body as Node2D)
+			body.call("take_damage", slam_damage, Vector2(_facing * slam_knockback, slam_lift))
+			VfxHelper.dust_puff(_vfx_parent(), global_position + Vector2(_facing * slam_reach, 40.0), 0.0, 1.2)
 	if _state_timer <= 0.0:
 		_enter_recover()
 

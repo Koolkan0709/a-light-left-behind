@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ability_pickup.gd" id="1_pickup"]
 
 [sub_resource type="RectangleShape2D" id="Rect_pickup"]
-size = Vector2(44, 60)
+size = Vector2(120, 2400)
 
 [node name="AbilityPickup" type="Area2D"]
 collision_layer = 0
@@ -12,6 +12,7 @@ monitorable = false
 script = ExtResource("1_pickup")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -600)
 shape = SubResource("Rect_pickup")
 
 [node name="Visual" type="Node2D" parent="."]

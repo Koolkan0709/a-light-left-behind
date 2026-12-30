@@ -69,8 +69,8 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	var applied := super.take_damage(amount, knockback_x, is_heavy)
-	if applied and not _dead:
-		_enter_stagger(is_heavy)
+	if applied and not _dead and is_heavy:
+		_enter_stagger(true)
 	return applied
 
 func _die() -> void:

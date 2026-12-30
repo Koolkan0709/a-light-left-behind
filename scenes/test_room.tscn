@@ -48,3 +48,4 @@ offset_bottom = 16.0
 color = Color(0.328125, 0.1803369, 0, 1)
 
 [node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_im37l")]
+unlock_all_for_test = true

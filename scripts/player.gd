@@ -33,7 +33,10 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var roll_duration := 0.26
 @export var roll_cooldown := 0.60
 @export var has_blessing := false
-@export var has_weapon := true
+@export var has_weapon := false
+@export var has_heavy := false
+## Sandbox/test scenes opt in so every ability can be tried without a run.
+@export var unlock_all_for_test := false
 ## Double jump is cut from Part 1; permanently locked off.
 @export var has_double_jump := false
 
@@ -54,7 +57,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export_group("Light Attack Combo")
 @export var light_damage_combo: Array[int] = [1, 1, 2]
 @export var light_knockback_combo: Array[float] = [450.0, 520.0, 760.0]
-@export var light_reach_combo: Array[float] = [54.0, 58.0, 70.0]
+@export var light_reach_combo: Array[float] = [88.0, 92.0, 104.0]
 @export var light_windup_combo: Array[float] = [0.0, 0.03, 0.05]
 @export var light_active_combo: Array[float] = [0.09, 0.09, 0.12]
 @export var light_cooldown_combo: Array[float] = [0.25, 0.25, 0.40]
@@ -70,7 +73,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var heavy_active := 0.15
 @export var heavy_cooldown := 0.60
 @export var heavy_lunge := 0.0
-@export var heavy_reach := 62.0
+@export var heavy_reach := 96.0
 @export var heavy_hitstop := 0.07
 @export var heavy_shake := 0.24
 
@@ -195,11 +198,18 @@ func _ready() -> void:
 	reset_physics_interpolation()
 
 func refresh_unlocks() -> void:
-	has_dash = GameState.has_dash
-	has_roll = GameState.has_roll
-	has_blessing = GameState.has_blessing
-	if GameState.brother_weapon_1:
+	if unlock_all_for_test:
+		has_dash = true
+		has_roll = true
+		has_blessing = true
 		has_weapon = true
+		has_heavy = true
+	else:
+		has_dash = GameState.has_dash
+		has_roll = GameState.has_roll
+		has_blessing = GameState.has_blessing
+		has_weapon = GameState.brother_weapon_1
+		has_heavy = GameState.brother_weapon_2
 	has_double_jump = false
 
 func _physics_process(delta: float) -> void:
@@ -250,7 +260,8 @@ func _physics_process(delta: float) -> void:
 		_buffer_roll = roll_buffer_time
 
 	var direction := Input.get_axis("move_left", "move_right")
-	if direction != 0.0 and _attack_state == AttackState.NONE and _roll_timer <= 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
+	var can_turn := _attack_state == AttackState.NONE or _attack_state == AttackState.COOLDOWN
+	if direction != 0.0 and can_turn and _roll_timer <= 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
 		_facing = signf(direction)
 	_sync_facing_visuals()
 
@@ -276,7 +287,9 @@ func _physics_process(delta: float) -> void:
 			_cancel_attack(true)
 			_reset_wall_state()
 			_set_low_hitbox(false)
-			_dash_direction = _facing
+			_dash_direction = signf(direction) if direction != 0.0 else _facing
+			_facing = _dash_direction
+			_sync_facing_visuals()
 			_dash_timer = dash_duration
 			_dash_cooldown_timer = dash_cooldown
 			velocity = Vector2(_dash_direction * dash_speed, 0.0)
@@ -292,7 +305,9 @@ func _physics_process(delta: float) -> void:
 	if _buffer_roll > 0.0 and has_roll and is_on_floor() and _roll_timer == 0.0 and _roll_cooldown_timer == 0.0:
 		_buffer_roll = 0.0
 		_cancel_attack(true)
-		_roll_direction = _facing
+		_roll_direction = signf(direction) if direction != 0.0 else _facing
+		_facing = _roll_direction
+		_sync_facing_visuals()
 		_roll_timer = roll_duration
 		_roll_cooldown_timer = roll_cooldown
 		_set_low_hitbox(true)
@@ -407,7 +422,8 @@ func _try_start_light() -> bool:
 		var dir := AttackDir.DOWN if can_down_air and Input.is_action_pressed("crouch") else AttackDir.HORIZONTAL
 		var dmg := air_down_attack_damage if dir == AttackDir.DOWN else air_attack_damage
 		var kb := air_down_attack_knockback if dir == AttackDir.DOWN else air_attack_knockback
-		_start_attack(AttackKind.LIGHT, dir, dmg, kb, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 54.0, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.04, -1)
+		var air_reach := 54.0 if dir == AttackDir.DOWN else _cf(light_reach_combo, 0)
+		_start_attack(AttackKind.LIGHT, dir, dmg, kb, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), air_reach, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.04, -1)
 		return true
 	var idx := 0
 	if _combo_index >= 0 and _combo_index < 2 and _combo_window_timer > 0.0:
@@ -423,6 +439,9 @@ func _try_start_light() -> bool:
 
 func _try_start_heavy() -> bool:
 	if _roll_timer > 0.0 or _dash_timer > 0.0 or _heavy_cooldown_timer > 0.0:
+		return false
+	if not has_heavy:
+		_buffer_heavy = 0.0
 		return false
 	_buffer_heavy = 0.0
 	_combo_index = -1
@@ -598,7 +617,8 @@ func get_combo_index() -> int:
 # --- Damage ------------------------------------------------------------------
 
 func is_dodge_active() -> bool:
-	return _dash_timer > 0.0 or _roll_timer > 0.0
+	# Roll i-frames only; Dash never dodges damage.
+	return _roll_timer > 0.0
 
 func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_dodge_iframes := false) -> bool:
 	if amount <= 0 or _is_dead or SceneTransition.is_busy():

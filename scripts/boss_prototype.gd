@@ -174,6 +174,9 @@ func _physics_process(delta: float) -> void:
 			pass
 	_update_visual_motion(delta, suppressed, surging)
 
+func _allows_knockback(_is_heavy: bool) -> bool:
+	return false
+
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	if _dead or amount <= 0:
 		return false

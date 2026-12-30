@@ -260,6 +260,7 @@ position = Vector2(170, -42)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(170, -42)
+unlock_all_for_test = true
 
 [node name="Boss" parent="." instance=ExtResource("3_boss")]
 position = Vector2(1960, -129)

@@ -72,7 +72,11 @@ func _run() -> void:
 	_check(contact.collision_layer == 16 and contact.collision_mask == 2, "dummy contact hitbox layers")
 	var dummy_hit: bool = dummy.take_damage(1, 400.0)
 	_check(dummy_hit and dummy.hp == dummy.max_hp - 1, "dummy takes damage")
-	_check(is_equal_approx(dummy.velocity.x, 400.0), "dummy knockback multiplier applies")
+	_check(is_zero_approx(dummy.velocity.x), "light hit never knocks back dummy")
+	dummy.velocity = Vector2.ZERO
+	dummy.take_damage(1, 400.0, true)
+	_check(is_equal_approx(dummy.velocity.x, 400.0 * dummy.knockback_multiplier * 1.25), "dummy heavy knockback multiplier applies")
+	dummy.velocity = Vector2.ZERO
 	var dead_hit: bool = dummy.take_damage(99, 0.0)
 	_check(dead_hit and dummy.is_dead() and not dummy._visual.visible, "dummy dies and hides")
 	_check(not dummy.take_damage(1, 0.0), "dead dummy ignores damage")
@@ -94,11 +98,31 @@ func _run() -> void:
 	_check(shape.disabled and not patrol_attack.monitoring, "patrol attack window starts off")
 	var patrol_hp := patrol.hp
 	patrol._enter_telegraph()
+	patrol.velocity.x = 0.0
 	patrol.take_damage(1, 100.0)
-	_check(patrol._state == PatrolEnemy.State.STAGGER, "hit staggers patrol telegraph")
+	_check(patrol._state == PatrolEnemy.State.STAGGER, "light hit staggers patrol telegraph")
 	_check(patrol.hp == patrol_hp - 1, "patrol takes damage")
+	_check(is_equal_approx(patrol.velocity.x, 100.0 * patrol.knockback_multiplier), "light hit knocks back patrol only")
 	_check(not patrol_attack.monitoring, "stagger keeps attack window off")
+	var player_front := player.light_reach_combo[0] + 30.0
+	var patrol_front := shape.position.x + (shape.shape as RectangleShape2D).size.x * 0.5
+	_check(player_front - patrol_front >= 30.0, "player front reach beats patrol reach by 30+ px (%s vs %s)" % [player_front, patrol_front])
+	_check((shape.shape as RectangleShape2D).size.y >= 200.0 and shape.position.y < -50.0, "patrol attack hitbox covers jumping players")
+	player.is_invulnerable = false
+	player._hurt_invuln_timer = 0.0
+	player._hurt_stun_timer = 0.0
+	player.global_position = patrol.global_position + Vector2(70.0, -140.0)
+	player.velocity = Vector2.ZERO
+	patrol._facing = 1.0
+	patrol._sync_facing()
+	patrol._enter_attack()
+	var jump_hp := player.hp
+	for i in 5:
+		await get_tree().physics_frame
+	_check(player.hp < jump_hp, "patrol attack hits a player jumping over it")
+	SceneTransition.cancel_hitstop()
 	patrol.take_damage(99, 0.0)
+	await get_tree().physics_frame
 	_check(patrol.is_dead() and patrol._state == PatrolEnemy.State.DEAD, "patrol dies")
 	_check(not patrol._visual.visible, "dead patrol hidden")
 	_check(not patrol_attack.monitoring, "dead patrol attack window off")
@@ -128,6 +152,16 @@ func _run() -> void:
 	_check(p.is_on_floor(), "phase B player grounded")
 	_check(not p.has_double_jump and not GameState.unlock_ability("double_jump"), "double jump is cut and cannot be unlocked")
 	_check(p.has_dash and p.has_roll and not p.has_blessing, "dash/roll default unlocked, blessing locked")
+	_check(not p.has_weapon and not p.has_heavy, "new player starts with fists")
+	p.unlock_all_for_test = true
+	p.refresh_unlocks()
+	_check(p.has_weapon and p.has_heavy and p.has_dash and p.has_roll and p.has_blessing and not p.has_double_jump, "test unlock override enables all abilities except double jump")
+	p.unlock_all_for_test = false
+	p.refresh_unlocks()
+	GameState.brother_weapon_1 = true
+	GameState.brother_weapon_2 = true
+	p.refresh_unlocks()
+	_check(p.has_weapon and p.has_heavy, "weapon pickups unlock weapon and heavy attack")
 	_check(is_equal_approx(p.roll_cooldown, 0.60) and is_equal_approx(p.dash_cooldown, 0.75), "roll 0.60s and dash 0.75s cooldowns exported")
 	_check(p.light_cooldown_combo == [0.25, 0.25, 0.40], "light combo cooldowns [0.25,0.25,0.40]")
 	_check(p.light_lunge_combo == [0.0, 0.0, 0.0] and is_zero_approx(p.heavy_lunge), "all light and heavy attack lunges are zero")
@@ -206,25 +240,36 @@ func _run() -> void:
 	p._cancel_attack(true)
 	await get_tree().physics_frame
 
-	# Dash/roll dodge ranged/weapon hits, but enemy contact always damages (post-hit i-frames still protect).
+	# Dash never dodges; roll dodges ranged/weapon hits; contact hits through both.
 	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
 	p.is_invulnerable = false
 	p._set_hp(p.max_hp)
 	p._dash_timer = 0.18
-	_check(not p.take_damage(1, Vector2.ZERO, false, false), "dash dodges ranged and weapon attacks")
-	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through dash")
-	_check(not p.take_damage(1, Vector2.ZERO, false, true), "post-hit invulnerability still blocks follow-up contact damage")
-	p._hurt_invuln_timer = 0.0
+	_check(p.take_damage(1, Vector2.ZERO, false, false) and p.hp == p.max_hp - 1, "dash does not dodge ranged or weapon attacks")
 	p._dash_timer = 0.0
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
+	p._dash_timer = 0.18
+	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through dash")
+	p._dash_timer = 0.0
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
 	p._roll_timer = 0.26
 	_check(not p.take_damage(1, Vector2.ZERO, false, false), "roll dodges ranged and weapon attacks")
-	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 2, "contact damage hits through roll")
+	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through roll")
 	p._roll_timer = 0.0
 	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
 	p._set_hp(p.max_hp)
 
 	# Down-air requires a weapon.
 	p.has_weapon = false
+	p._cancel_attack(true)
+	p._hurt_stun_timer = 0.0
+	p._hurt_invuln_timer = 0.0
 	p.global_position = Vector2(-100, -200)
 	p.velocity = Vector2.ZERO
 	await get_tree().physics_frame
@@ -238,7 +283,50 @@ func _run() -> void:
 	_check(p._attack_dir == Player.AttackDir.HORIZONTAL, "down air attack is disabled without a weapon")
 	p._cancel_attack(true)
 	p.has_weapon = true
+	p._hurt_stun_timer = 0.0
 	await get_tree().physics_frame
+
+	# Attack right -> dash/roll left and mirrors; next attack uses newly held direction.
+	await _check_attack_then_movement(p, 1.0, "move_left", false)
+	await _check_attack_then_movement(p, 1.0, "move_left", true)
+	await _check_attack_then_movement(p, -1.0, "move_right", false)
+	await _check_attack_then_movement(p, -1.0, "move_right", true)
+	await _check_attack_then_movement(p, 1.0, "", false)
+	p._cancel_attack(true)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._dash_cooldown_timer = 0.0
+	p._roll_cooldown_timer = 0.0
+	p._light_cooldown_timer = 0.0
+	p.global_position = Vector2(-300, -42)
+	p.velocity = Vector2.ZERO
+	p._facing = 1.0
+	p._sync_facing_visuals()
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p._buffer_light = 0.2
+	guard = 0
+	while p._attack_state != Player.AttackState.COOLDOWN and guard < 120:
+		await get_tree().physics_frame
+		guard += 1
+	Input.action_press("move_left")
+	guard = 0
+	while p._attack_state != Player.AttackState.NONE and guard < 120:
+		await get_tree().physics_frame
+		guard += 1
+	_check(p._facing < 0.0, "player can turn during attack cooldown")
+	p._buffer_light = 0.2
+	guard = 0
+	while p._attack_state == Player.AttackState.NONE and guard < 30:
+		await get_tree().physics_frame
+		guard += 1
+	_check(p._attack_facing < 0.0, "next attack uses newly held direction")
+	Input.action_release("move_left")
+	p._cancel_attack(true)
+	p._light_cooldown_timer = 0.0
+	p._hurt_stun_timer = 0.0
 
 	# Down-air pogo: bounce off a dummy and damage it once.
 	var pogo_dummy: EnemyBase = load("res://scenes/dummy_enemy.tscn").instantiate()
@@ -338,7 +426,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 	Input.action_release("jump")
 	Input.action_release("move_right")
-	_check(p.velocity.x < -200.0 and p.velocity.y < -300.0, "wall jump kicks player away and upward (got %s)" % str(p.velocity))
+	_check(p.velocity.x < -200.0 and p.velocity.y < -300.0 and p._facing < 0.0, "wall jump uses wall side, not stale input (got %s)" % str(p.velocity))
 	wj_wall.queue_free()
 	p.has_wall_jump = false
 	p._reset_wall_state()
@@ -377,22 +465,21 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(not is_instance_valid(crate), "broken crate frees itself")
-	var orbs := get_tree().get_nodes_in_group("pickup_orbs")
-	_check(orbs.size() == 1 and orbs[0].pickup_type == "heal", "crate drops one heal orb")
+	_check(get_tree().get_nodes_in_group("pickup_orbs").is_empty(), "crate never drops healing orbs")
 	var hp_before := p.hp
 	p.global_position = Vector2(-150, -42)
 	for i in 10:
 		await get_tree().physics_frame
-	_check(p.hp > hp_before and p.hp == p.max_hp and get_tree().get_nodes_in_group("pickup_orbs").is_empty(), "heal orb restores hp (clamped) and is consumed")
-	var full_orb := PickupOrb.new()
-	full_orb.pickup_type = "heal"
-	full_orb.amount = 1
-	add_child(full_orb)
-	full_orb.global_position = p.global_position
+	_check(p.hp == hp_before and p.hp < p.max_hp, "breaking a crate does not heal the player")
+	var heal_orb := PickupOrb.new()
+	heal_orb.pickup_type = "heal"
+	heal_orb.amount = 2
+	add_child(heal_orb)
+	heal_orb.global_position = p.global_position
 	for i in 8:
 		await get_tree().physics_frame
-	_check(is_instance_valid(full_orb) and p.hp == p.max_hp, "heal orb is not wasted at full hp")
-	full_orb.queue_free()
+	_check(p.hp == hp_before, "non-shrine heal orb does not heal")
+	heal_orb.queue_free()
 	_check(p.get_node("HUD").get_node_or_null("Root/TopLeft/StaminaBar") == null, "HUD stamina bar is removed")
 
 	var stalker: CinderStalker = load("res://scenes/cinder_stalker.tscn").instantiate()
@@ -406,8 +493,12 @@ func _run() -> void:
 	_check(stalker._state == CinderStalker.State.TELEGRAPH and is_zero_approx(stalker.velocity.x), "stalker telegraph roots in place")
 	stalker._enter_pounce()
 	_check(stalker._state == CinderStalker.State.POUNCE and stalker.velocity.y < 0.0, "stalker pounce leaps at player")
+	stalker.velocity.x = 0.0
+	var stalker_hp := stalker.hp
+	stalker.take_damage(1, 200.0, false)
+	_check(stalker.hp == stalker_hp - 1 and stalker._state == CinderStalker.State.POUNCE and is_zero_approx(stalker.velocity.x), "light hit neither staggers nor knocks back stalker")
 	stalker.take_damage(1, 200.0, true)
-	_check(stalker._state == CinderStalker.State.STAGGER and stalker.hp == stalker.max_hp - 1, "heavy hit staggers stalker")
+	_check(stalker._state == CinderStalker.State.STAGGER and stalker.hp == stalker_hp - 2, "heavy hit staggers stalker")
 	_check(is_equal_approx(stalker.velocity.x, 200.0 * stalker.knockback_multiplier * 1.25), "heavy hit knockback multiplier applies")
 	stalker.take_damage(99, 0.0)
 	_check(stalker.is_dead() and not stalker._visual.visible, "stalker dies and hides")
@@ -421,6 +512,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	_check(cantor.collision_layer == 4 and cantor.collision_mask == 1, "cantor layers")
 	_check(cantor.contact_damage > 0 and cantor.knockback_multiplier < 1.2, "cantor deals passive contact damage and is fragile")
+	_check(cantor.max_hp == 8, "cantor has 8 max hp")
 	cantor._state = PallidCantor.State.IDLE
 	cantor._facing = 1.0
 	cantor.velocity = Vector2.ZERO
@@ -432,6 +524,11 @@ func _run() -> void:
 	_check(bolt.deflectable and not bolt._deflected, "projectile starts deflectable")
 	bolt._deflect()
 	_check(bolt._deflected and bolt.collision_mask == 5 and bolt.collision_layer == 0, "deflected bolt retargets world+enemies")
+	cantor.velocity.x = 0.0
+	cantor.take_damage(1, 200.0, false)
+	_check(cantor._state != PallidCantor.State.STAGGER and is_zero_approx(cantor.velocity.x), "light hit neither staggers nor knocks back cantor")
+	cantor.take_damage(1, 200.0, true)
+	_check(cantor._state == PallidCantor.State.STAGGER and is_equal_approx(cantor.velocity.x, 200.0 * cantor.knockback_multiplier * 1.25), "heavy hit staggers and knocks back cantor")
 	cantor.take_damage(99, 0.0, false)
 	_check(cantor.is_dead() and not cantor._visual.visible, "cantor dies and hides")
 	SceneTransition.cancel_hitstop()
@@ -443,10 +540,11 @@ func _run() -> void:
 
 	var pen: IronPenitent = load("res://scenes/iron_penitent.tscn").instantiate()
 	add_child(pen)
-	pen.global_position = Vector2(500, -52)
+	pen.global_position = Vector2(500, -104)
 	await get_tree().physics_frame
 	_check(pen.collision_layer == 4 and pen.collision_mask == 1, "penitent layers")
 	_check(pen.knockback_multiplier < 0.5 and pen.max_hp >= 8 and pen.contact_damage > 0, "penitent is a heavy armored unit with contact damage")
+	_check((pen.get_node("CollisionShape2D").shape as RectangleShape2D).size.y >= 200.0, "penitent is at least 200 px tall")
 	var slam_area: Area2D = pen.get_node("AttackHitbox")
 	var slam_shape: CollisionShape2D = pen.get_node("AttackHitbox/CollisionShape2D")
 	_check(slam_area.collision_layer == 16 and slam_area.collision_mask == 2, "penitent slam hitbox layers")
@@ -457,19 +555,21 @@ func _run() -> void:
 	var pen_hp := pen.hp
 	pen.take_damage(2, -300.0, false)
 	_check(pen.hp == pen_hp - pen.guard_chip_damage and pen._state == IronPenitent.State.IDLE, "front guard chips light hits without stagger")
-	_check(is_equal_approx(pen.velocity.x, -300.0 * pen.knockback_multiplier), "penitent knockback resistance applies")
+	_check(is_zero_approx(pen.velocity.x), "front light hit never knocks back penitent")
 	pen.velocity = Vector2.ZERO
 	_check(pen.take_damage(2, -300.0, true), "heavy front hit lands")
 	_check(pen._state == IronPenitent.State.GUARD_BROKEN and not pen._guard_plate.visible, "heavy front hit breaks guard")
+	_check(is_zero_approx(pen.velocity.x), "front heavy hit never knocks back penitent")
 	var broken_hp := pen.hp
+	pen.velocity = Vector2.ZERO
 	pen.take_damage(2, -300.0, false)
-	_check(pen.hp == broken_hp - 2, "guard-broken penitent takes full damage")
+	_check(pen.hp == broken_hp - 2 and is_zero_approx(pen.velocity.x), "guard-broken penitent takes full damage without knockback")
 	pen._state = IronPenitent.State.IDLE
 	pen.velocity = Vector2.ZERO
 	pen._facing = 1.0
 	var rear_hp := pen.hp
 	pen.take_damage(2, 300.0, false)
-	_check(pen.hp == rear_hp - 2 and pen._state == IronPenitent.State.STAGGER, "rear hits deal full damage and stagger")
+	_check(pen.hp == rear_hp - 2 and pen._state == IronPenitent.State.IDLE and is_zero_approx(pen.velocity.x), "rear hits deal full damage without stagger or knockback")
 	pen.take_damage(99, 0.0, true)
 	_check(pen.is_dead() and not pen._visual.visible, "penitent dies and hides")
 	SceneTransition.cancel_hitstop()
@@ -976,13 +1076,27 @@ func _run_phase_f_checks(p: Player) -> void:
 				_check(sid.is_empty() or target.find_child(sid, true, false) is Marker2D, "doorway spawn marker exists: %s -> %s (%s)" % [room_path, resolved, sid])
 				target.free()
 
-	# Story pickups exist in the right stub rooms.
+	# Story pickups exist in the right stub rooms and cannot be skipped.
+	var pickup_probe: Node = _load_unadded("res://scenes/world/ability_pickup.tscn")
+	var pickup_col := pickup_probe.get_node_or_null("CollisionShape2D") as CollisionShape2D if pickup_probe != null else null
+	var pickup_rect := pickup_col.shape as RectangleShape2D if pickup_col != null else null
+	_check(pickup_rect != null and pickup_rect.size.x >= 100.0 and pickup_rect.size.y >= 2000.0, "ability pickup trigger spans the room vertically")
+	if pickup_probe != null:
+		pickup_probe.free()
 	for pickup_case in [["res://scenes/world/road_to_castle.tscn", "BrotherWeapon1", "brother_weapon_1"], ["res://scenes/world/monk_journey.tscn", "DashPickup", "dash"], ["res://scenes/world/monk_sanctum.tscn", "BlessingPickup", "blessing"], ["res://scenes/world/monk_sanctum.tscn", "RollPickup", "roll"], ["res://scenes/castle_gate.tscn", "BrotherWeapon2", "brother_weapon_2"]]:
 		var pr: Node = _load_unadded(String(pickup_case[0]))
 		var pn: Node = pr.get_node_or_null(String(pickup_case[1])) if pr != null else null
 		_check(pn != null and str(pn.get("ability")) == String(pickup_case[2]), "pickup %s (%s) in %s" % [pickup_case[1], pickup_case[2], pickup_case[0]])
 		if pr != null:
 			pr.free()
+
+	# Standalone test scenes opt into every ability so they stay fully playable.
+	for test_scene_path in ["res://scenes/test_room.tscn", "res://scenes/scroll_test.tscn", "res://scenes/combat_showcase_test.tscn", "res://scenes/castle_interior_test.tscn", "res://scenes/boss_arena_test.tscn"]:
+		var test_scene: Node = _load_unadded(String(test_scene_path))
+		var test_player := test_scene.get_node_or_null("Player") as Player if test_scene != null else null
+		_check(test_player != null and test_player.unlock_all_for_test, "test scene unlocks all abilities: %s" % test_scene_path)
+		if test_scene != null:
+			test_scene.free()
 
 	# Castle interior showcase contents.
 	var interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
@@ -1002,8 +1116,8 @@ func _run_phase_f_checks(p: Player) -> void:
 		if trap_a != null and trap_b != null:
 			_check(int(trap_a.get("mode")) == 1 and trap_a.get("respawn_marker") is Marker2D and (trap_a as Node2D).position.y <= 144.0, "void trap teleports to a respawn marker inside visible pit")
 			_check(int(trap_b.get("mode")) == 1 and trap_b.get("respawn_marker") is Marker2D and (trap_b as Node2D).position.y <= 144.0, "second void trap teleports to a respawn marker inside visible pit")
-		var crate := interior.get_node_or_null("HealCrate") as BreakableProp
-		_check(crate != null and crate.pickup_type == "heal", "castle interior crate guards a heal orb")
+		var crate := interior.get_node_or_null("CrateA") as BreakableProp
+		_check(crate != null and crate.pickup_type != "heal" and interior.get_node_or_null("HealCrate") == null, "castle interior has no healing crate")
 		_check(interior.get_node_or_null("PatrolEnemy") != null and interior.get_node_or_null("CinderStalker") != null and interior.get_node_or_null("PallidCantor") != null and interior.get_node_or_null("IronPenitent") != null, "castle interior showcases all four enemy types")
 		var vault_door := interior.get_node_or_null("VaultDoor")
 		_check(vault_door != null and bool(vault_door.get("locked")) and str(vault_door.get("unlock_channel")) == "boss_defeated", "vault door starts locked behind the boss victory channel")
@@ -1124,6 +1238,59 @@ func _run_phase_g_checks(p: Player) -> void:
 	_check(not get_tree().paused, "tree is unpaused after all system checks")
 	SceneTransition.cancel_hitstop()
 	GameState.reset_defaults()
+
+func _check_attack_then_movement(p: Player, attack_facing: float, hold_action: String, use_roll: bool) -> void:
+	p._cancel_attack(true)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._dash_cooldown_timer = 0.0
+	p._roll_cooldown_timer = 0.0
+	p._light_cooldown_timer = 0.0
+	p._heavy_cooldown_timer = 0.0
+	p._combo_index = -1
+	p._combo_window_timer = 0.0
+	p.global_position = Vector2(-300, -42)
+	p.velocity = Vector2.ZERO
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	Input.action_release("crouch")
+	p._facing = attack_facing
+	p._sync_facing_visuals()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p._buffer_light = 0.2
+	var guard := 0
+	while p._attack_state != Player.AttackState.COOLDOWN and guard < 120:
+		await get_tree().physics_frame
+		guard += 1
+	if not hold_action.is_empty():
+		Input.action_press(hold_action)
+	if use_roll:
+		p._buffer_roll = 0.2
+	else:
+		p._buffer_dash = 0.2
+	guard = 0
+	while guard < 30:
+		await get_tree().physics_frame
+		guard += 1
+		if use_roll and p._roll_timer > 0.0:
+			break
+		if not use_roll and p._dash_timer > 0.0:
+			break
+	var moved_dir := p._roll_direction if use_roll else p._dash_direction
+	var expected := attack_facing if hold_action.is_empty() else -attack_facing
+	_check(signf(moved_dir) == expected, "%s after attack facing %s uses held direction (%s)" % ["roll" if use_roll else "dash", str(attack_facing), str(expected)])
+	_check(signf(p._facing) == expected, "facing follows %s direction" % ("roll" if use_roll else "dash"))
+	if not hold_action.is_empty():
+		Input.action_release(hold_action)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._dash_cooldown_timer = 0.0
+	p._roll_cooldown_timer = 0.0
+	p._light_cooldown_timer = 0.0
+	await get_tree().physics_frame
 
 func _count_particles(node: Node) -> int:
 	var count := 0

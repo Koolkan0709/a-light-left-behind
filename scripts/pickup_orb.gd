@@ -1,10 +1,9 @@
 class_name PickupOrb
 extends Area2D
 
-## Small consumable orb (heal shard). Only consumed when the player can
-## actually benefit, so full HP never wastes it.
+## Legacy consumable orb. Healing is shrine-only, so orbs no longer heal.
 
-@export var pickup_type := "heal"
+@export var pickup_type := "none"
 @export var amount := 1
 @export var color := Color(0.45, 0.95, 0.55, 1.0)
 @export var lifetime := 0.0  # 0 = stays until collected or room unload
@@ -47,16 +46,9 @@ func _try_collect(body: Node2D) -> void:
 		return
 	if body.has_method("is_alive") and not body.call("is_alive"):
 		return
-	match pickup_type:
-		"heal":
-			var hp_value: Variant = body.get("hp")
-			var max_hp_value: Variant = body.get("max_hp")
-			if hp_value == null or max_hp_value == null or int(hp_value) >= int(max_hp_value):
-				return
-			if body.has_method("heal"):
-				body.call("heal", amount)
-		_:
-			return
+	# Healing only happens at shrines.
+	if pickup_type != "none":
+		return
 	_collected = true
 	VfxHelper.hit_spark(_vfx_parent(), global_position, color, false)
 	queue_free()

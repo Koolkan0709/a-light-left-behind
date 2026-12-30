@@ -21,6 +21,7 @@ script = ExtResource("1_4hgwy")
 
 [node name="Player" parent="." unique_id=2029841875 instance=ExtResource("1_n2gp7")]
 position = Vector2(300, -100)
+unlock_all_for_test = true
 
 [node name="floor" type="StaticBody2D" parent="." unique_id=527250498]
 modulate = Color(1, 0, 0.017204285, 1)

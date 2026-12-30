@@ -17,8 +17,9 @@ enum State { IDLE, PATROL, CHASE, TELEGRAPH, ATTACK, RECOVER, STAGGER, DEAD }
 @export var chase_speed := 210.0
 @export var detection_range := 460.0
 @export var lose_range := 620.0
-@export var detection_height := 140.0
+@export var detection_height := 210.0
 @export var attack_range := 104.0
+@export var attack_vertical_range := 190.0
 
 @export_group("Attack & Stagger")
 @export var telegraph_time := 0.38
@@ -74,6 +75,9 @@ func _physics_process(delta: float) -> void:
 			_tick_stagger(delta)
 		State.DEAD:
 			pass
+
+func _allows_knockback(_is_heavy: bool) -> bool:
+	return true
 
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	var applied := super.take_damage(amount, knockback_x, is_heavy)
@@ -151,7 +155,7 @@ func _tick_chase(delta: float) -> void:
 	if absf(dx) > 1.0:
 		_facing = signf(dx)
 		_sync_facing()
-	if dist <= attack_range and absf(dy) <= detection_height * 0.6:
+	if dist <= attack_range and absf(dy) <= attack_vertical_range:
 		_enter_telegraph()
 		return
 	var dir := _facing
@@ -207,13 +211,14 @@ func _tick_attack(delta: float) -> void:
 	velocity.x = _facing * lunge_speed
 	move_and_slide()
 	_state_timer -= delta
-	for body in _attack_hitbox.get_overlapping_bodies():
-		if body == null or not is_instance_valid(body) or body in _hit_bodies:
-			continue
-		if not body.has_method("take_damage"):
-			continue
-		_hit_bodies.append(body as Node2D)
-		body.call("take_damage", attack_damage, Vector2(_facing * attack_knockback, attack_lift))
+	if _attack_hitbox.monitoring:
+		for body in _attack_hitbox.get_overlapping_bodies():
+			if body == null or not is_instance_valid(body) or body in _hit_bodies:
+				continue
+			if not body.has_method("take_damage"):
+				continue
+			_hit_bodies.append(body as Node2D)
+			body.call("take_damage", attack_damage, Vector2(_facing * attack_knockback, attack_lift))
 	if _state_timer <= 0.0:
 		_enter_recover()
 

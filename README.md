@@ -17,27 +17,29 @@ Spoiler warning: this repository's commit history contains story spoilers.
 | Move Left / Right | `A` / `D` or `Left` / `Right` | Tight acceleration & deceleration |
 | Jump | `Space` *(optional: `W` / `Up`)* | Coyote time, jump buffer, variable height; no double jump |
 | Crouch | `S` / `Down` | Lowers hitbox; safe under low ceilings |
-| Light Attack | `J` / `Left Mouse Button` | Buffered 3-hit combo, free (0 stamina) |
-| Heavy Attack | `K` / `Right Mouse Button` | 0.15 s wind-up, heavy knockback, guard break, 25 stamina |
-| Dash | `Shift` / `L` | Ground or 1 mid-air burst per airtime, 18 stamina, cancels Roll/Attack |
-| Roll | `C` / `Q` | Grounded dodge with brief i-frames + low hitbox, 18 stamina |
+| Light Attack | `J` / `Left Mouse Button` | Buffered 3-hit combo; staggers only `PatrolEnemy` |
+| Heavy Attack | `K` / `Right Mouse Button` | Unlocked by the second story weapon pickup; 0.30 s wind-up, guard break |
+| Dash | `Shift` / `L` | Ground or 1 mid-air burst per airtime; moves in the held direction; never dodges damage |
+| Roll | `C` / `Q` | Grounded dodge with brief i-frames + low hitbox; only roll dodges ranged/weapon attacks |
 | Pause | `Esc` | Resume, Restart Checkpoint, Settings, Controls, Return to Title |
 
-Down-air attack pogo-bounces off enemies and bounces once per swing.
+Down-air attack pogo-bounces off enemies and bounces once per swing (requires a weapon). The player starts with fists; weapon pickup 1 unlocks weapon attacks and down-air, and weapon pickup 2 unlocks heavy attack. Dash, Roll and Blessing are also collected from story pickups. Standalone test scenes opt into all abilities (`unlock_all_for_test`).
 
 ---
 
 ## Current Features (Greybox Alpha Slice)
 
-- **Player vitals & feel:** HP (`max_hp = 6`), stamina (`max_stamina = 100`, regen 28/s after 0.55 s delay), hurt i-frames 0.65 s, hurt stun + knockback, roll/dash i-frames, death -> fades -> auto-respawn at room entry, carried HP/stamina across rooms.
-- **Combat:** 3-hit light combo (`[1, 1, 2]` damage), heavy windup + lunge, input buffering, per-swing anti-double-hit list, directional air attack + pogo bounce, one air dash per airtime, crouch ceiling safety, attack facing lock.
+- **Player vitals & feel:** HP (`max_hp = 6`), hurt i-frames 0.65 s, hurt stun + knockback, roll-only dodge i-frames (dash never dodges and enemy contact hurts during both), death -> fades -> auto-respawn at room entry, carried HP across rooms.
+- **Combat:** starts with fists; weapon pickup 1 unlocks light/air/down-air attacks, pickup 2 unlocks heavy; 3-hit light combo (`[1, 1, 2]` damage), 0.30 s heavy windup, input buffering, per-swing anti-double-hit list, directional air attack + pogo bounce, one air dash per airtime, crouch ceiling safety, facing can turn during attack cooldown and the next attack uses the newly held direction. Dash/roll always go in the direction held when triggered (facing only if no direction is held). Player front reach: light combo `88 / 92 / 104 px`, heavy `96 px`; base light reach gap over `PatrolEnemy` is `32 px` (`118 px` player vs `86 px` patrol).
+- **Stagger & knockback:** light attacks stagger/knock back only `PatrolEnemy`; heavy staggers only `PatrolEnemy`, `CinderStalker` and `PallidCantor`; `IronPenitent` and the boss never stagger or get knocked back (front heavy still breaks IronPenitent's guard).
+- **Enemies:** durable `DummyEnemy` (training), `PatrolEnemy` (FSM with wall/ledge probes, tall anti-jump attack), plus three invented archetypes: `CinderStalker` (agile pouncer), `PallidCantor` (ranged caster with deflectable bolts, `max_hp = 8`), `IronPenitent` (208 px armored slammer, heavy/rear guard break). All pause off-screen via `VisibleOnScreenEnabler2D`; all stats are `@export` knobs.
+- **The Guardian (boss prototype, `boss_prototype.tscn`):** immovable, never staggered/knocked back; slowed local state clock + stutter pose stepping against a smooth surge, telegraphed lunge/slam, phase-2 combo with floor shockwave, exhaustion punish window, optional bottom title bar, Blessing Break caps a dark-power hit at 1 HP, victory unlocks the arena exit.
+- **Breakables & VFX:** `breakable_crate.tscn` (no healing drops) and reusable `VfxHelper` particle bursts. Healing happens only at shrines.
+- **Healing:** only `checkpoint_shrine.tscn` restores HP; crates/orbs/other pickups never heal.
 - **Feedback:** light/heavy hit-stop (single owner `SceneTransition`, real-time restore to `1.0`), trauma screen shake (scaled by Settings), hit flash, knockback/stagger, particle sparks/dust/death bursts, low-HP HUD pulse (`<= 30%`).
-- **Diegetic enemy damage style:** enemies have **no HP bars**. Damage reads through hit flash, knockback/stagger, tint wear and cracks below 50% HP, particles, and death bursts. Player HP/stamina bars remain temporary HUD placeholders.
-- **HUD:** `CanvasLayer` under `Player` (`scenes/hud.tscn`) with HP bar/label, stamina bar (toggleable in Settings), low-HP overlay; signal-driven.
-- **Enemies:** durable `DummyEnemy` (training, exported contact damage), `PatrolEnemy` (FSM with wall/ledge probes, stagger), plus three invented archetypes: `CinderStalker` (agile pouncer), `PallidCantor` (ranged caster with deflectable bolts), `IronPenitent` (armored slammer broken by heavy/rear hits). All pause off-screen via `VisibleOnScreenEnabler2D`; all stats are `@export` knobs.
-- **The Guardian (boss prototype, `boss_prototype.tscn`):** slowed local state clock + stutter pose stepping against a smooth surge at ~50% HP, telegraphed lunge/slam, phase-2 combo with floor shockwave, exhaustion punish window, optional bottom title bar, Blessing Break caps a dark-power hit at 1 HP, victory unlocks the arena exit.
-- **Breakables & VFX:** `breakable_crate.tscn` with optional heal/stamina pickup orb, reusable `VfxHelper` particle bursts.
-- **World kit (`scenes/world/`):** `moving_platform.tscn`, `crumbling_platform.tscn`, `pressure_plate.tscn`, `lever_switch.tscn`, `sliding_gate.tscn` (signal-linked through `GameState` channels, optional persistence), `ability_pickup.tscn` (dash/roll/blessing/story-weapon flags; double jump excluded), `checkpoint_shrine.tscn` (lantern glow, heal, save, "Saved" toast).
+- **Diegetic enemy damage style:** enemies have **no HP bars**. Damage reads through hit flash, knockback/stagger, tint wear and cracks below 50% HP, particles, and death bursts. Player HP bar remains a temporary HUD placeholder.
+- **HUD:** `CanvasLayer` under `Player` (`scenes/hud.tscn`) with HP bar/label, low-HP overlay; signal-driven.
+- **World kit (`scenes/world/`):** `moving_platform.tscn`, `crumbling_platform.tscn`, `pressure_plate.tscn`, `lever_switch.tscn`, `sliding_gate.tscn` (signal-linked through `GameState` channels, optional persistence), `ability_pickup.tscn` (tall unskippable trigger; dash/roll/blessing/story-weapon flags; double jump excluded), `checkpoint_shrine.tscn` (lantern glow, heal, save, "Saved" toast).
 - **Saves:** `SaveManager` autoload writes atomic JSON to `user://save_slot_0.json` (versioned schema, corrupt-file quarantine, refuses saves mid-transition/death). Persists scene, checkpoint, abilities, solved gates, max HP and settings.
 - **Menus:** pause menu (`Esc`, pauses tree without touching `Engine.time_scale`), settings panel (Master/SFX/Music volume, Screen Shake, Stamina bar), title screen (Continue, New Game, Arena Shortcut, Settings, Quit).
 - **Audio hooks:** `AudioManager` autoload exposes named SFX/music hooks (`light_swing`, `hit_light`, `hit_heavy`, `hurt`, `guard_break`, `enemy_die`, `jump`, `dash`, `roll`, `checkpoint`, `gate_open`, `boss_surge`, `blessing_break`, `ui_click`). Missing files are silent no-ops; drop `res://audio/sfx/<name>.wav|ogg|mp3` or `res://audio/music/<track>` in later. Bus volumes follow the Settings sliders.
@@ -93,10 +95,10 @@ All gameplay values live as `@export` properties in the Inspector:
 
 | Location | Knobs |
 | --- | --- |
-| `player.tscn` | jump velocity/gravity, dash/roll speed & stamina costs, combo timings/damage/knockback, heavy windup, pogo bounce, i-frames, HP/stamina |
+| `player.tscn` | jump velocity/gravity, dash/roll speed/duration/cooldown, combo timings/damage/knockback/reach, heavy windup/reach, pogo bounce, i-frames, HP |
 | `scenes/base_enemy.tscn` / enemy scenes | `max_hp`, `knockback_multiplier`, `contact_damage`, detection/attack ranges, telegraph timings, projectile fields |
 | `boss_prototype.tscn` | `show_title_bar`, phase thresholds, surge/telegraph timings, `BossPacing` (`visual_fps_step`, `attack_tempo_scale`, `surge_enabled`) |
-| `breakable_crate.tscn` | `max_hp`, `pickup_type` (`none`/`heal`/`stamina`), `pickup_amount`, break shake/hit-stop |
+| `breakable_crate.tscn` | `max_hp`, `break_shake`, `break_hitstop` (`pickup_type` kept only for scene compatibility; never drops healing) |
 | `scenes/world/*` | platform travel/speed/timings, crumbling shake/fall/respawn, plate `channel`/`latch`/`persistent`, lever `one_shot`, gate `open_offset`/`open_speed`, shrine `checkpoint_id`, pickup `ability`/`color` |
 | `scenes/hud.tscn` | bar widths, `low_hp_threshold` |
 | `title_screen.tscn` / `settings_panel.tscn` | button flow, slider defaults come from `GameState` |
@@ -121,7 +123,7 @@ All gameplay values live as `@export` properties in the Inspector:
 ## Known Rough Edges / Assumptions
 - **Greybox visuals only:** placeholder `ColorRect` and tilemap blocks; no art or audio files yet. `CharacterVisual` is the swap seam for the later bone rig; `AudioManager` hooks are silent no-ops until audio is added.
 - **No audio assets yet:** the hook layer records events but plays nothing until files are placed under `res://audio/`.
-- **Stamina/hazard/death rules are designer assumptions:** light 0 / heavy 25 / dash 18 / roll 18 stamina, regen 28/s after 0.55 s; lethal damage auto-respawns at room entry; checkpoints save through shrines.
+- **Progression/healing are designer assumptions:** player starts with fists; weapon pickup 1 unlocks weapon/down-air, pickup 2 unlocks heavy, and story pickups unlock Dash/Roll/Blessing; healing only happens at shrines; lethal damage auto-respawns at room entry.
 - **Stub rooms are lightweight placeholders** for story beats 1-5 and 8 (labels and pickups only, no dialogue system yet). Beat 6 showcase and the boss arena are playable.
 - **Patroller AI is ground-only** (wall/ledge probes, no jumping or pathfinding); other regular enemies add their own movement patterns.
 - **Boss is a mechanic prototype** ("The Guardian"): tuning passes and visual polish remain.

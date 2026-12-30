@@ -2,11 +2,10 @@ class_name BreakableProp
 extends StaticBody2D
 
 ## Targetable crate on collision layer 1 + 3 (solid world + player_attack
-## target). Breaks in a few hits, bursts diegetically and drops an optional
-## orb.
+## target). Breaks in a few hits and bursts diegetically; healing is shrine-only.
 
 @export var max_hp := 2
-@export var pickup_type := "none"  # "none" | "heal"
+@export var pickup_type := "none"  # Kept for scene compatibility; never drops healing.
 @export var pickup_amount := 1
 @export var pickup_color := Color(0.45, 0.95, 0.55, 1.0)
 @export var flash_duration := 0.06
@@ -59,7 +58,6 @@ func _break() -> void:
 		var cam := player.get_node_or_null("Camera2D") as CameraFeedback
 		if cam != null:
 			cam.add_trauma(break_shake)
-	call_deferred("_spawn_pickup")
 	broken.emit()
 	if _visual != null:
 		_visual.visible = false
@@ -68,20 +66,6 @@ func _break() -> void:
 	if shape != null:
 		shape.set_deferred("disabled", true)
 	call_deferred("queue_free")
-
-func _spawn_pickup() -> void:
-	if pickup_type != "heal":
-		return
-	var parent := _vfx_parent()
-	if parent == null:
-		return
-	var orb := PickupOrb.new()
-	orb.pickup_type = pickup_type
-	orb.amount = pickup_amount
-	orb.color = pickup_color
-	parent.add_child(orb)
-	orb.global_position = global_position + Vector2(0.0, -6.0)
-	orb.reset_physics_interpolation()
 
 func _update_wear() -> void:
 	if _visual != null:

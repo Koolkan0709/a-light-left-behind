@@ -34,6 +34,7 @@ position = Vector2(180, -42)
 
 [node name="Player" parent="." index="4"]
 position = Vector2(180, -42)
+unlock_all_for_test = true
 
 [node name="ToCastleGate" parent="." instance=ExtResource("15_r15")]
 
@@ -188,10 +189,8 @@ position = Vector2(2700, -85)
 channel = "interior_gate"
 open_offset = Vector2(0, -190)
 
-[node name="HealCrate" parent="." instance=ExtResource("10_r10")]
+[node name="CrateA" parent="." instance=ExtResource("10_r10")]
 position = Vector2(2840, -24)
-pickup_type = "heal"
-pickup_amount = 1
 
 [node name="PlainCrate" parent="." instance=ExtResource("10_r10")]
 position = Vector2(2920, -24)
@@ -208,7 +207,7 @@ position = Vector2(3950, -45)
 start_facing = -1.0
 
 [node name="IronPenitent" parent="." instance=ExtResource("14_r14")]
-position = Vector2(4280, -52)
+position = Vector2(4280, -104)
 start_facing = -1.0
 
 [node name="FromBossArena" type="Marker2D" parent="."]

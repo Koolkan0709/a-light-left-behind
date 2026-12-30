@@ -53,10 +53,8 @@ collision_mask = 0
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WallRight"]
 shape = SubResource("Rect_wall")
 
-[node name="CrateHeal" parent="." instance=ExtResource("5_crate")]
+[node name="CrateA" parent="." instance=ExtResource("5_crate")]
 position = Vector2(430, -24)
-pickup_type = "heal"
-pickup_amount = 2
 
 [node name="CratePlain" parent="." instance=ExtResource("5_crate")]
 position = Vector2(570, -24)
@@ -64,6 +62,7 @@ position = Vector2(570, -24)
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(180, -42)
 has_wall_jump = true
+unlock_all_for_test = true
 
 [node name="CinderStalker" parent="." instance=ExtResource("2_stalker")]
 position = Vector2(920, -36)
@@ -72,4 +71,4 @@ position = Vector2(920, -36)
 position = Vector2(1380, -45)
 
 [node name="IronPenitent" parent="." instance=ExtResource("4_penitent")]
-position = Vector2(1820, -52)
+position = Vector2(1820, -104)
