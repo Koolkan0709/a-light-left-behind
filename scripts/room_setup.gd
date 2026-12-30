@@ -24,6 +24,7 @@ func _ready() -> void:
 	if marker != null:
 		player.global_position = marker.global_position
 		player.velocity = Vector2.ZERO
+	player.reset_physics_interpolation()
 	# Remember the room-entry point (or SafeRespawn fallback) for death respawns.
 	SceneTransition.entry_spawn_id = spawn_id
 

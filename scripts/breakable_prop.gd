@@ -81,6 +81,7 @@ func _spawn_pickup() -> void:
 	orb.color = pickup_color
 	parent.add_child(orb)
 	orb.global_position = global_position + Vector2(0.0, -6.0)
+	orb.reset_physics_interpolation()
 
 func _update_wear() -> void:
 	if _visual != null:

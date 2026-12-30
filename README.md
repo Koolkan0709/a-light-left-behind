@@ -4,6 +4,8 @@ A dark, atmospheric 2D side-view action-platformer (**Mini-Vania**) built in **G
 
 A lone human journeys across a mythical world toward a sealed, decaying castle—searching to rescue someone behind a silent, monstrous guardian. Tight traversal and deliberate melee combat are built greybox-first before art and audio.
 
+Spoiler warning: this repository's commit history contains story spoilers.
+
 > **Note:** This repository stays spoiler-free. See `GDD.md` for design specs and roadmap details.
 
 ---

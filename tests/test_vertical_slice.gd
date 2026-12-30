@@ -975,9 +975,13 @@ func _run_phase_g_checks(p: Player) -> void:
 		var code: String = src_script.source_code if src_script != null else ""
 		_check(not code.contains("hp_bar_size") and not code.contains("hp_bar_offset") and not code.contains("func _draw"), "no floating HP bar drawing in %s" % enemy_script)
 
-	# Main scene and time-scale ownership invariants.
+	# Main scene, physics interpolation, New Game target and time-scale ownership invariants.
 	var main_scene := SceneTransition._resolve_scene_path(str(ProjectSettings.get_setting("application/run/main_scene")))
-	_check(main_scene.ends_with("castle_gate.tscn"), "main scene stays castle_gate.tscn")
+	_check(main_scene.ends_with("title_screen.tscn"), "main scene is title_screen.tscn")
+	_check(bool(ProjectSettings.get_setting("physics/common/physics_interpolation")), "physics interpolation is enabled")
+	var title_script: Script = load("res://scripts/title_screen.gd")
+	var title_constants: Dictionary = title_script.get_script_constant_map() if title_script != null else {}
+	_check(String(title_constants.get("START_SCENE", "")) == "res://scenes/world/town_start.tscn", "New Game starts at town_start.tscn")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale is normal after all system checks")
 	_check(not get_tree().paused, "tree is unpaused after all system checks")
 	SceneTransition.cancel_hitstop()

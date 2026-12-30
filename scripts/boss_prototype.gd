@@ -524,6 +524,7 @@ func _spawn_shockwave() -> EnemyProjectile:
 	wave.knockback_lift = shockwave_lift
 	parent.add_child(wave)
 	wave.global_position = global_position + Vector2(_facing * 70.0, BODY_HALF_HEIGHT - shockwave_size.y * 0.5 - 2.0)
+	wave.reset_physics_interpolation()
 	return wave
 
 func _tick_recover(delta: float) -> void:

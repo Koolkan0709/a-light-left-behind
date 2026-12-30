@@ -20,6 +20,7 @@ func _ready() -> void:
 	var cycle := maxf(travel_time * 2.0 + pause_time * 2.0, 0.001)
 	_time = fposmod(start_progress, 1.0) * cycle
 	position = _origin + travel_offset * _progress_at(_time)
+	reset_physics_interpolation()
 
 func _physics_process(delta: float) -> void:
 	if not _running:
@@ -34,6 +35,7 @@ func set_running(value: bool) -> void:
 func reset() -> void:
 	_time = 0.0
 	position = _origin
+	reset_physics_interpolation()
 
 func _progress_at(t: float) -> float:
 	var travel := maxf(travel_time, 0.001)

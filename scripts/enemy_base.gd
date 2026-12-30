@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_to_group("enemies")
 	hp = max_hp
 	_spawn_position = global_position
+	reset_physics_interpolation()
 	_visual = get_node_or_null("Visual") as CharacterVisual
 	_contact_hitbox = get_node_or_null("ContactHitbox") as Area2D
 	_collision_shape = get_node_or_null("CollisionShape2D") as CollisionShape2D
@@ -130,6 +131,7 @@ func _respawn() -> void:
 	_respawn_timer = 0.0
 	global_position = _spawn_position
 	velocity = Vector2.ZERO
+	reset_physics_interpolation()
 	if _visual != null:
 		_visual.reset_visual()
 		_visual.visible = true

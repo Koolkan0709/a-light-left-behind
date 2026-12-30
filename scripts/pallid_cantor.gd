@@ -183,6 +183,7 @@ func _fire_bolt() -> void:
 	bolt.size = projectile_size
 	parent.add_child(bolt)
 	bolt.global_position = muzzle
+	bolt.reset_physics_interpolation()
 	if _visual != null:
 		_visual.set_pose(Vector2(1.12, 0.9), Vector2(-_facing * 3.0, 0.0))
 

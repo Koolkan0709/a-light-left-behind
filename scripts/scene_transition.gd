@@ -139,6 +139,7 @@ func teleport_player(player: Node, target: Vector2) -> void:
 		if player is CharacterBody2D:
 			(player as CharacterBody2D).global_position = target
 			(player as CharacterBody2D).velocity = Vector2.ZERO
+		player.reset_physics_interpolation()
 		var cam := player.get_node_or_null("Camera2D") as Camera2D
 		if cam != null:
 			if cam.has_method("reset_shake"):

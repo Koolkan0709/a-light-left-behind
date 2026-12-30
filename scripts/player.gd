@@ -188,6 +188,7 @@ func _ready() -> void:
 	hp_changed.emit(hp, max_hp)
 	stamina_changed.emit(stamina, max_stamina)
 	SceneTransition.store_player_stats(hp, stamina)
+	reset_physics_interpolation()
 
 func refresh_unlocks() -> void:
 	has_dash = GameState.has_dash

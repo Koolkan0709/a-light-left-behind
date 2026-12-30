@@ -16,6 +16,7 @@ func _ready() -> void:
 	_closed_pos = position
 	_open = start_open or GameState.is_channel_active(channel)
 	position = _closed_pos + (open_offset if _open else Vector2.ZERO)
+	reset_physics_interpolation()
 	GameState.channel_changed.connect(_on_channel_changed)
 
 func _on_channel_changed(channel_name: String, active: bool) -> void:

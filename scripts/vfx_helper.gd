@@ -76,6 +76,7 @@ static func _make(parent: Node, pos: Vector2, amount: int, lifetime: float) -> C
 	p.z_index = 5
 	parent.add_child(p)
 	p.global_position = pos
+	p.reset_physics_interpolation()
 	return p
 
 static func _start(p: CPUParticles2D) -> void:
