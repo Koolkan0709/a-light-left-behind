@@ -1,74 +1,1427 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=59 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/base_room.tscn" id="1_r1"]
-[ext_resource type="TileSet" path="res://assets/greybox_tileset.tres" id="2_r2"]
-[ext_resource type="PackedScene" path="res://scenes/patrol_enemy.tscn" id="3_r3"]
-[ext_resource type="PackedScene" path="res://scenes/cinder_stalker.tscn" id="4_r4"]
-[ext_resource type="PackedScene" path="res://scenes/pallid_cantor.tscn" id="5_r5"]
-[ext_resource type="PackedScene" path="res://scenes/doorway.tscn" id="6_r6"]
-[ext_resource type="PackedScene" path="res://scenes/world/ability_pickup.tscn" id="7_r7"]
 
-[node name="MonkJourney" instance=ExtResource("1_r1")]
-limit_right = 4320
+[ext_resource type="Script" path="res://scripts/room_setup.gd" id="1_room"]
 
-[node name="Bg" parent="." index="0"]
-offset_right = 4320.0
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 
-[node name="BgGreybox" parent="." index="1"]
-tile_map_data = PackedByteArray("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")
+[ext_resource type="PackedScene" path="res://scenes/doorway.tscn" id="3_doorway"]
 
-[node name="WorldCollision" parent="." index="2"]
-tile_map_data = PackedByteArray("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")
+[ext_resource type="PackedScene" path="res://scenes/world/ability_pickup.tscn" id="4_pickup"]
 
-[node name="SafeRespawn" parent="." index="3"]
+[ext_resource type="PackedScene" path="res://scenes/world/checkpoint_shrine.tscn" id="5_shrine"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/lever_switch.tscn" id="6_lever"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/sliding_gate.tscn" id="7_gate"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/moving_platform.tscn" id="8_moving"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/crumbling_platform.tscn" id="9_crumble"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/death_zone.tscn" id="10_death"]
+
+[ext_resource type="PackedScene" path="res://scenes/patrol_enemy.tscn" id="11_patrol"]
+
+[ext_resource type="PackedScene" path="res://scenes/cinder_stalker.tscn" id="12_cinder"]
+
+[ext_resource type="PackedScene" path="res://scenes/pallid_cantor.tscn" id="13_pallid"]
+
+[ext_resource type="PackedScene" path="res://scenes/iron_penitent.tscn" id="14_iron"]
+
+[ext_resource type="PackedScene" path="res://scenes/gloamwing.tscn" id="15_gloam"]
+
+[ext_resource type="Script" path="res://scripts/swinging_blade.gd" id="16_blade"]
+
+[ext_resource type="Script" path="res://scripts/falling_block.gd" id="17_block"]
+
+[ext_resource type="Script" path="res://scripts/rhythm_spike.gd" id="18_spike"]
+
+[ext_resource type="Script" path="res://scripts/locked_fight.gd" id="19_fight"]
+
+
+
+[sub_resource type="RectangleShape2D" id="Rect_1"]
+size = Vector2(360, 200)
+
+[sub_resource type="RectangleShape2D" id="Rect_2"]
+size = Vector2(220, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_3"]
+size = Vector2(200, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_4"]
+size = Vector2(440, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_5"]
+size = Vector2(60, 680)
+
+[sub_resource type="RectangleShape2D" id="Rect_6"]
+size = Vector2(40, 820)
+
+[sub_resource type="RectangleShape2D" id="Rect_7"]
+size = Vector2(1160, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_8"]
+size = Vector2(400, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_9"]
+size = Vector2(300, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_10"]
+size = Vector2(80, 760)
+
+[sub_resource type="RectangleShape2D" id="Rect_11"]
+size = Vector2(140, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_12"]
+size = Vector2(280, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_13"]
+size = Vector2(460, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_14"]
+size = Vector2(280, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_15"]
+size = Vector2(60, 720)
+
+[sub_resource type="RectangleShape2D" id="Rect_16"]
+size = Vector2(60, 450)
+
+[sub_resource type="RectangleShape2D" id="Rect_17"]
+size = Vector2(620, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_18"]
+size = Vector2(400, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_19"]
+size = Vector2(240, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_20"]
+size = Vector2(260, 28)
+
+[sub_resource type="RectangleShape2D" id="Rect_21"]
+size = Vector2(630, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_22"]
+size = Vector2(60, 700)
+
+[sub_resource type="RectangleShape2D" id="Rect_23"]
+size = Vector2(2000, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_24"]
+size = Vector2(450, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_25"]
+size = Vector2(1800, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_26"]
+size = Vector2(260, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_27"]
+size = Vector2(280, 40)
+
+[sub_resource type="RectangleShape2D" id="Rect_28"]
+size = Vector2(60, 440)
+
+[sub_resource type="RectangleShape2D" id="Rect_29"]
+size = Vector2(200, 30)
+
+[sub_resource type="RectangleShape2D" id="Rect_30"]
+size = Vector2(2100, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_31"]
+size = Vector2(600, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_32"]
+size = Vector2(560, 80)
+
+[sub_resource type="RectangleShape2D" id="Rect_33"]
+size = Vector2(60, 100)
+
+[sub_resource type="RectangleShape2D" id="Rect_34"]
+size = Vector2(960.0, 540)
+
+[sub_resource type="RectangleShape2D" id="Rect_35"]
+size = Vector2(40, 540)
+
+[sub_resource type="RectangleShape2D" id="Rect_36"]
+size = Vector2(1800.0, 420)
+
+[sub_resource type="RectangleShape2D" id="Rect_37"]
+size = Vector2(40, 420)
+
+[sub_resource type="RectangleShape2D" id="Rect_38"]
+size = Vector2(1900.0, 480)
+
+[sub_resource type="RectangleShape2D" id="Rect_39"]
+size = Vector2(40, 480)
+
+
+
+[node name="MonkJourney" type="Node2D"]
+script = ExtResource("1_room")
+limit_left = 0
+limit_top = -7320
+limit_right = 3840
+limit_bottom = 200
+
+[node name="Bg" type="ColorRect" parent="."]
+z_index = -10
+offset_left = 0.0
+offset_top = -7320.0
+offset_right = 3840.0
+offset_bottom = 240.0
+mouse_filter = 2
+color = Color(0.075, 0.072, 0.1, 1.0)
+
+[node name="Pillar1" type="ColorRect" parent="."]
+z_index = -8
+offset_left = 140
+offset_top = -7320
+offset_right = 560
+offset_bottom = 240
+mouse_filter = 2
+color = Color(0.11, 0.105, 0.15, 1.0)
+
+[node name="Pillar2" type="ColorRect" parent="."]
+z_index = -8
+offset_left = 900
+offset_top = -7320
+offset_right = 1420
+offset_bottom = 240
+mouse_filter = 2
+color = Color(0.095, 0.09, 0.13, 1.0)
+
+[node name="Pillar3" type="ColorRect" parent="."]
+z_index = -8
+offset_left = 1750
+offset_top = -7320
+offset_right = 2210
+offset_bottom = 240
+mouse_filter = 2
+color = Color(0.115, 0.105, 0.15, 1.0)
+
+[node name="Pillar4" type="ColorRect" parent="."]
+z_index = -8
+offset_left = 2550
+offset_top = -7320
+offset_right = 3050
+offset_bottom = 240
+mouse_filter = 2
+color = Color(0.09, 0.085, 0.125, 1.0)
+
+[node name="Pillar5" type="ColorRect" parent="."]
+z_index = -8
+offset_left = 3300
+offset_top = -7320
+offset_right = 3760
+offset_bottom = 240
+mouse_filter = 2
+color = Color(0.105, 0.1, 0.145, 1.0)
+
+[node name="Platforms" type="Node2D" parent="."]
+
+[node name="StartFloor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(180.0, 100.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/StartFloor"]
+shape = SubResource("Rect_1")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/StartFloor"]
+offset_left = -180.0
+offset_top = -100.0
+offset_right = 180.0
+offset_bottom = 100.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="LedgeA" type="StaticBody2D" parent="Platforms"]
+position = Vector2(540.0, -106.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/LedgeA"]
+shape = SubResource("Rect_2")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/LedgeA"]
+offset_left = -110.0
+offset_top = -14.0
+offset_right = 110.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="LedgeB" type="StaticBody2D" parent="Platforms"]
+position = Vector2(820.0, -236.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/LedgeB"]
+shape = SubResource("Rect_3")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/LedgeB"]
+offset_left = -100.0
+offset_top = -14.0
+offset_right = 100.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="LedgeC" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1620.0, -485.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/LedgeC"]
+shape = SubResource("Rect_4")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/LedgeC"]
+offset_left = -220.0
+offset_top = -15.0
+offset_right = 220.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S1LeftWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1590.0, -980.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S1LeftWall"]
+shape = SubResource("Rect_5")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S1LeftWall"]
+offset_left = -30.0
+offset_top = -340.0
+offset_right = 30.0
+offset_bottom = 340.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="S1RightWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1820.0, -910.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S1RightWall"]
+shape = SubResource("Rect_6")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S1RightWall"]
+offset_left = -20.0
+offset_top = -410.0
+offset_right = 20.0
+offset_bottom = 410.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="Fight1Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2420.0, -1290.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight1Floor"]
+shape = SubResource("Rect_7")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight1Floor"]
+offset_left = -580.0
+offset_top = -30.0
+offset_right = 580.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="Fight1Ceiling" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2420.0, -1890.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight1Ceiling"]
+shape = SubResource("Rect_7")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight1Ceiling"]
+offset_left = -580.0
+offset_top = -30.0
+offset_right = 580.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="ExitLedge1" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3200.0, -1290.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ExitLedge1"]
+shape = SubResource("Rect_8")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ExitLedge1"]
+offset_left = -200.0
+offset_top = -30.0
+offset_right = 200.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="LedgeE" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3550.0, -1985.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/LedgeE"]
+shape = SubResource("Rect_9")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/LedgeE"]
+offset_left = -150.0
+offset_top = -15.0
+offset_right = 150.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="ChimneyLeft" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3400.0, -2380.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ChimneyLeft"]
+shape = SubResource("Rect_10")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ChimneyLeft"]
+offset_left = -40.0
+offset_top = -380.0
+offset_right = 40.0
+offset_bottom = 380.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="ChimneyRight" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3660.0, -2380.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ChimneyRight"]
+shape = SubResource("Rect_10")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ChimneyRight"]
+offset_left = -40.0
+offset_top = -380.0
+offset_right = 40.0
+offset_bottom = 380.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="LedgeF" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3770.0, -2745.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/LedgeF"]
+shape = SubResource("Rect_11")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/LedgeF"]
+offset_left = -70.0
+offset_top = -15.0
+offset_right = 70.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="G1" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3080.0, -2746.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/G1"]
+shape = SubResource("Rect_12")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/G1"]
+offset_left = -140.0
+offset_top = -14.0
+offset_right = 140.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="G2" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2500.0, -2886.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/G2"]
+shape = SubResource("Rect_12")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/G2"]
+offset_left = -140.0
+offset_top = -14.0
+offset_right = 140.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="G3" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1930.0, -3026.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/G3"]
+shape = SubResource("Rect_13")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/G3"]
+offset_left = -230.0
+offset_top = -14.0
+offset_right = 230.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S4Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1560.0, -3025.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S4Floor"]
+shape = SubResource("Rect_14")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S4Floor"]
+offset_left = -140.0
+offset_top = -15.0
+offset_right = 140.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S4LeftWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1450.0, -3400.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S4LeftWall"]
+shape = SubResource("Rect_15")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S4LeftWall"]
+offset_left = -30.0
+offset_top = -360.0
+offset_right = 30.0
+offset_bottom = 360.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="S4RightWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1670.0, -2955.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S4RightWall"]
+shape = SubResource("Rect_16")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S4RightWall"]
+offset_left = -30.0
+offset_top = -225.0
+offset_right = 30.0
+offset_bottom = 225.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="MidLedge" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1950.0, -3745.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/MidLedge"]
+shape = SubResource("Rect_17")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/MidLedge"]
+offset_left = -310.0
+offset_top = -15.0
+offset_right = 310.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="H2" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2900.0, -3746.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/H2"]
+shape = SubResource("Rect_18")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/H2"]
+offset_left = -200.0
+offset_top = -14.0
+offset_right = 200.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Pa" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3080.0, -3886.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pa"]
+shape = SubResource("Rect_19")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pa"]
+offset_left = -120.0
+offset_top = -14.0
+offset_right = 120.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Pb" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2940.0, -4026.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pb"]
+shape = SubResource("Rect_19")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pb"]
+offset_left = -120.0
+offset_top = -14.0
+offset_right = 120.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Pc" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2680.0, -4166.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pc"]
+shape = SubResource("Rect_19")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pc"]
+offset_left = -120.0
+offset_top = -14.0
+offset_right = 120.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Pd" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2430.0, -4306.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pd"]
+shape = SubResource("Rect_20")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pd"]
+offset_left = -130.0
+offset_top = -14.0
+offset_right = 130.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="U2Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1765.0, -4445.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/U2Floor"]
+shape = SubResource("Rect_21")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/U2Floor"]
+offset_left = -315.0
+offset_top = -15.0
+offset_right = 315.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="ShortcutLeftWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2050.0, -4110.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ShortcutLeftWall"]
+shape = SubResource("Rect_22")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ShortcutLeftWall"]
+offset_left = -30.0
+offset_top = -350.0
+offset_right = 30.0
+offset_bottom = 350.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="ShortcutRightWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2260.0, -4110.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ShortcutRightWall"]
+shape = SubResource("Rect_22")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ShortcutRightWall"]
+offset_left = -30.0
+offset_top = -350.0
+offset_right = 30.0
+offset_bottom = 350.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="Pe" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1550.0, -4586.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pe"]
+shape = SubResource("Rect_3")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pe"]
+offset_left = -100.0
+offset_top = -14.0
+offset_right = 100.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Pf" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1150.0, -4686.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pf"]
+shape = SubResource("Rect_3")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pf"]
+offset_left = -100.0
+offset_top = -14.0
+offset_right = 100.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight2Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2250.0, -4690.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight2Floor"]
+shape = SubResource("Rect_23")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight2Floor"]
+offset_left = -1000.0
+offset_top = -30.0
+offset_right = 1000.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="Fight2Ceiling" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2250.0, -5170.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight2Ceiling"]
+shape = SubResource("Rect_23")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight2Ceiling"]
+offset_left = -1000.0
+offset_top = -30.0
+offset_right = 1000.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="ExitLedge2" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3475.0, -4690.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ExitLedge2"]
+shape = SubResource("Rect_24")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ExitLedge2"]
+offset_left = -225.0
+offset_top = -30.0
+offset_right = 225.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="J1" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3450.0, -4986.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/J1"]
+shape = SubResource("Rect_2")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/J1"]
+offset_left = -110.0
+offset_top = -14.0
+offset_right = 110.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="J2" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3580.0, -5126.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/J2"]
+shape = SubResource("Rect_3")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/J2"]
+offset_left = -100.0
+offset_top = -14.0
+offset_right = 100.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="J3" type="StaticBody2D" parent="Platforms"]
+position = Vector2(2160.0, -5265.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/J3"]
+shape = SubResource("Rect_25")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/J3"]
+offset_left = -900.0
+offset_top = -15.0
+offset_right = 900.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="J4" type="StaticBody2D" parent="Platforms"]
+position = Vector2(910.0, -5405.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/J4"]
+shape = SubResource("Rect_26")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/J4"]
+offset_left = -130.0
+offset_top = -15.0
+offset_right = 130.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="K" type="StaticBody2D" parent="Platforms"]
+position = Vector2(180.0, -5820.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/K"]
+shape = SubResource("Rect_27")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/K"]
+offset_left = -140.0
+offset_top = -20.0
+offset_right = 140.0
+offset_bottom = 20.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S6Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(460.0, -5820.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S6Floor"]
+shape = SubResource("Rect_27")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S6Floor"]
+offset_left = -140.0
+offset_top = -20.0
+offset_right = 140.0
+offset_bottom = 20.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S6LeftWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(350.0, -6200.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S6LeftWall"]
+shape = SubResource("Rect_28")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S6LeftWall"]
+offset_left = -30.0
+offset_top = -220.0
+offset_right = 30.0
+offset_bottom = 220.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="S6RightWall" type="StaticBody2D" parent="Platforms"]
+position = Vector2(570.0, -6200.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S6RightWall"]
+shape = SubResource("Rect_15")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S6RightWall"]
+offset_left = -30.0
+offset_top = -360.0
+offset_right = 30.0
+offset_bottom = 360.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="L1" type="StaticBody2D" parent="Platforms"]
+position = Vector2(180.0, -6400.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/L1"]
+shape = SubResource("Rect_27")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/L1"]
+offset_left = -140.0
+offset_top = -20.0
+offset_right = 140.0
+offset_bottom = 20.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="Pg" type="StaticBody2D" parent="Platforms"]
+position = Vector2(560.0, -6525.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pg"]
+shape = SubResource("Rect_29")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Pg"]
+offset_left = -100.0
+offset_top = -15.0
+offset_right = 100.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight3Floor" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1750.0, -6650.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight3Floor"]
+shape = SubResource("Rect_30")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight3Floor"]
+offset_left = -1050.0
+offset_top = -30.0
+offset_right = 1050.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="Fight3Ceiling" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1750.0, -7190.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight3Ceiling"]
+shape = SubResource("Rect_30")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/Fight3Ceiling"]
+offset_left = -1050.0
+offset_top = -30.0
+offset_right = 1050.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="ExitLedge3" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3100.0, -6650.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ExitLedge3"]
+shape = SubResource("Rect_31")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/ExitLedge3"]
+offset_left = -300.0
+offset_top = -30.0
+offset_right = 300.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="TopLedge" type="StaticBody2D" parent="Platforms"]
+position = Vector2(3280.0, -7080.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/TopLedge"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/TopLedge"]
+offset_left = -280.0
+offset_top = -40.0
+offset_right = 280.0
+offset_bottom = 40.0
+mouse_filter = 2
+color = Color(0.34, 0.32, 0.38, 1.0)
+
+[node name="S4RightWallTop" type="StaticBody2D" parent="Platforms"]
+position = Vector2(1670.0, -3680.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S4RightWallTop"]
+shape = SubResource("Rect_33")
+
+[node name="ColorRect" type="ColorRect" parent="Platforms/S4RightWallTop"]
+offset_left = -30.0
+offset_top = -50.0
+offset_right = 30.0
+offset_bottom = 50.0
+mouse_filter = 2
+color = Color(0.24, 0.22, 0.28, 1.0)
+
+[node name="MovingPlatforms" type="Node2D" parent="."]
+
+[node name="M1" parent="MovingPlatforms" instance=ExtResource("8_moving")]
+position = Vector2(1080, -366)
+travel_offset = Vector2(300, 0)
+travel_time = 3.0
+pause_time = 0.5
+start_progress = 0.0
+
+[node name="M2" parent="MovingPlatforms" instance=ExtResource("8_moving")]
+position = Vector2(3360, -1566)
+travel_offset = Vector2(-200, 0)
+travel_time = 3.0
+pause_time = 0.5
+start_progress = 0.0
+
+[node name="M5" parent="MovingPlatforms" instance=ExtResource("8_moving")]
+position = Vector2(3450, -4846)
+travel_offset = Vector2(200, 0)
+travel_time = 2.8
+pause_time = 0.5
+start_progress = 0.0
+
+[node name="M8" parent="MovingPlatforms" instance=ExtResource("8_moving")]
+position = Vector2(3250, -6806)
+travel_offset = Vector2(250, 0)
+travel_time = 2.6
+pause_time = 0.5
+start_progress = 0.0
+
+[node name="Crumbling" type="Node2D" parent="."]
+
+[node name="C1" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(3360, -1426)
+shake_time = 0.55
+
+[node name="C2" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(3200, -1706)
+shake_time = 0.55
+
+[node name="C3" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(3380, -1846)
+shake_time = 0.55
+
+[node name="C4" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(600, -5546)
+shake_time = 0.55
+
+[node name="C5" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(380, -5686)
+shake_time = 0.55
+
+[node name="C6" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(3550, -6946)
+shake_time = 0.55
+
+[node name="C7" parent="Crumbling" instance=ExtResource("9_crumble")]
+position = Vector2(3700, -7066)
+shake_time = 0.55
+
+[node name="Traps" type="Node2D" parent="."]
+
+[node name="Spike1" type="Area2D" parent="Traps"]
+position = Vector2(1790, -3040)
+script = ExtResource("18_spike")
+cycle_time = 1.8
+active_time = 0.5
+telegraph_time = 0.4
+phase_offset = 0.0
+
+[node name="Spike2" type="Area2D" parent="Traps"]
+position = Vector2(1900, -3040)
+script = ExtResource("18_spike")
+cycle_time = 1.8
+active_time = 0.5
+telegraph_time = 0.4
+phase_offset = 0.6
+
+[node name="Spike3" type="Area2D" parent="Traps"]
+position = Vector2(2010, -3040)
+script = ExtResource("18_spike")
+cycle_time = 1.8
+active_time = 0.5
+telegraph_time = 0.4
+phase_offset = 1.2
+
+[node name="Spike4" type="Area2D" parent="Traps"]
+position = Vector2(880, -5420)
+script = ExtResource("18_spike")
+cycle_time = 1.8
+active_time = 0.5
+telegraph_time = 0.4
+phase_offset = 0.0
+
+[node name="Spike5" type="Area2D" parent="Traps"]
+position = Vector2(980, -5420)
+script = ExtResource("18_spike")
+cycle_time = 1.8
+active_time = 0.5
+telegraph_time = 0.4
+phase_offset = 0.9
+
+[node name="Blade1" type="Node2D" parent="Traps"]
+position = Vector2(2100, -5680)
+script = ExtResource("16_blade")
+arm_length = 360.0
+swing_arc_deg = 70.0
+phase_offset = 0.0
+telegraph_time = 0.55
+swing_time = 0.6
+pause_time = 0.9
+
+[node name="Blade2" type="Node2D" parent="Traps"]
+position = Vector2(2500, -5680)
+script = ExtResource("16_blade")
+arm_length = 360.0
+swing_arc_deg = 70.0
+phase_offset = 0.9
+telegraph_time = 0.55
+swing_time = 0.6
+pause_time = 0.9
+
+[node name="Fall1" type="Area2D" parent="Traps"]
+position = Vector2(3390, -5336.0)
+script = ExtResource("17_block")
+fall_distance = 300.0
+phase_offset = 0.0
+
+[node name="Fall2" type="Area2D" parent="Traps"]
+position = Vector2(3600, -5476.0)
+script = ExtResource("17_block")
+fall_distance = 300.0
+phase_offset = 0.7
+
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="Gloamwing1" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(1120, -560)
+
+[node name="Gloamwing2" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(1710, -900)
+
+[node name="Gloamwing3" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(3200, -1650)
+
+[node name="CinderG1" parent="Enemies" instance=ExtResource("12_cinder")]
+position = Vector2(3100, -2796)
+
+[node name="Gloamwing4" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(2050, -3350)
+
+[node name="Gloamwing5" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(1560, -3420)
+
+[node name="CinderH2" parent="Enemies" instance=ExtResource("12_cinder")]
+position = Vector2(2800, -3796)
+
+[node name="CantorJ3" parent="Enemies" instance=ExtResource("13_pallid")]
+position = Vector2(1400, -5325)
+
+[node name="Gloamwing6" parent="Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(460, -6100)
+
+[node name="Fights" type="Node2D" parent="."]
+
+[node name="Fight1" type="Node2D" parent="Fights"]
+script = ExtResource("19_fight")
+enemies_root = NodePath("Enemies")
+trigger = NodePath("Trigger")
+gate_left = NodePath("GateLeft")
+gate_right = NodePath("GateRight")
+
+[node name="Enemies" type="Node2D" parent="Fights/Fight1"]
+
+[node name="Enemy1" parent="Fights/Fight1/Enemies" instance=ExtResource("11_patrol")]
+position = Vector2(2300, -1362)
+respawn_on_rest = false
+
+[node name="Enemy2" parent="Fights/Fight1/Enemies" instance=ExtResource("12_cinder")]
+position = Vector2(2700, -1356)
+respawn_on_rest = false
+
+[node name="Enemy3" parent="Fights/Fight1/Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(2500, -1700)
+respawn_on_rest = false
+
+[node name="Trigger" type="Area2D" parent="Fights/Fight1"]
+position = Vector2(2420.0, -1590.0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/Trigger"]
+shape = SubResource("Rect_34")
+
+[node name="GateLeft" type="StaticBody2D" parent="Fights/Fight1"]
+position = Vector2(1860.0, -1590.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/GateLeft"]
+shape = SubResource("Rect_35")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight1/GateLeft"]
+visible = false
+offset_left = -20.0
+offset_top = -270.0
+offset_right = 20.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="GateRight" type="StaticBody2D" parent="Fights/Fight1"]
+position = Vector2(2980.0, -1590.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/GateRight"]
+shape = SubResource("Rect_35")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight1/GateRight"]
+visible = false
+offset_left = -20.0
+offset_top = -270.0
+offset_right = 20.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="Fight2" type="Node2D" parent="Fights"]
+script = ExtResource("19_fight")
+enemies_root = NodePath("Enemies")
+trigger = NodePath("Trigger")
+gate_left = NodePath("GateLeft")
+gate_right = NodePath("GateRight")
+
+[node name="Enemies" type="Node2D" parent="Fights/Fight2"]
+
+[node name="Enemy1" parent="Fights/Fight2/Enemies" instance=ExtResource("11_patrol")]
+position = Vector2(1700, -4762)
+respawn_on_rest = false
+
+[node name="Enemy2" parent="Fights/Fight2/Enemies" instance=ExtResource("12_cinder")]
+position = Vector2(2100, -4756)
+respawn_on_rest = false
+
+[node name="Enemy3" parent="Fights/Fight2/Enemies" instance=ExtResource("13_pallid")]
+position = Vector2(2600, -4765)
+respawn_on_rest = false
+
+[node name="Enemy4" parent="Fights/Fight2/Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(2850, -5100)
+respawn_on_rest = false
+
+[node name="Trigger" type="Area2D" parent="Fights/Fight2"]
+position = Vector2(2250.0, -4930.0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/Trigger"]
+shape = SubResource("Rect_36")
+
+[node name="GateLeft" type="StaticBody2D" parent="Fights/Fight2"]
+position = Vector2(1270.0, -4930.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/GateLeft"]
+shape = SubResource("Rect_37")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight2/GateLeft"]
+visible = false
+offset_left = -20.0
+offset_top = -210.0
+offset_right = 20.0
+offset_bottom = 210.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="GateRight" type="StaticBody2D" parent="Fights/Fight2"]
+position = Vector2(3230.0, -4930.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/GateRight"]
+shape = SubResource("Rect_37")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight2/GateRight"]
+visible = false
+offset_left = -20.0
+offset_top = -210.0
+offset_right = 20.0
+offset_bottom = 210.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="Fight3" type="Node2D" parent="Fights"]
+script = ExtResource("19_fight")
+enemies_root = NodePath("Enemies")
+trigger = NodePath("Trigger")
+gate_left = NodePath("GateLeft")
+gate_right = NodePath("GateRight")
+
+[node name="Enemies" type="Node2D" parent="Fights/Fight3"]
+
+[node name="Enemy1" parent="Fights/Fight3/Enemies" instance=ExtResource("11_patrol")]
+position = Vector2(1100, -6722)
+respawn_on_rest = false
+
+[node name="Enemy2" parent="Fights/Fight3/Enemies" instance=ExtResource("14_iron")]
+position = Vector2(1600, -6784)
+respawn_on_rest = false
+
+[node name="Enemy3" parent="Fights/Fight3/Enemies" instance=ExtResource("12_cinder")]
+position = Vector2(2200, -6716)
+respawn_on_rest = false
+
+[node name="Enemy4" parent="Fights/Fight3/Enemies" instance=ExtResource("15_gloam")]
+position = Vector2(2400, -6980)
+respawn_on_rest = false
+
+[node name="Trigger" type="Area2D" parent="Fights/Fight3"]
+position = Vector2(1750.0, -6920.0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/Trigger"]
+shape = SubResource("Rect_38")
+
+[node name="GateLeft" type="StaticBody2D" parent="Fights/Fight3"]
+position = Vector2(720.0, -6920.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/GateLeft"]
+shape = SubResource("Rect_39")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight3/GateLeft"]
+visible = false
+offset_left = -20.0
+offset_top = -240.0
+offset_right = 20.0
+offset_bottom = 240.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="GateRight" type="StaticBody2D" parent="Fights/Fight3"]
+position = Vector2(2780.0, -6920.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/GateRight"]
+shape = SubResource("Rect_39")
+disabled = true
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight3/GateRight"]
+visible = false
+offset_left = -20.0
+offset_top = -240.0
+offset_right = 20.0
+offset_bottom = 240.0
+mouse_filter = 2
+color = Color(0.52, 0.36, 0.3, 1.0)
+
+[node name="MidShrine" parent="." instance=ExtResource("5_shrine")]
+position = Vector2(1900, -3760)
+checkpoint_id = "MonkMid"
+
+[node name="TopShrine" parent="." instance=ExtResource("5_shrine")]
+position = Vector2(3160, -7120)
+checkpoint_id = "MonkTop"
+
+[node name="DashPickup" parent="." instance=ExtResource("4_pickup")]
+position = Vector2(3530, -2380)
+ability = "dash"
+color = Color(0.45, 0.85, 0.95, 1.0)
+
+[node name="ShortcutLever" parent="." instance=ExtResource("6_lever")]
+position = Vector2(1800, -4460)
+channel = "monk_shortcut"
+persistent = true
+one_shot = true
+
+[node name="ShortcutGate" parent="." instance=ExtResource("7_gate")]
+position = Vector2(2155, -4340)
+rotation = 1.5707963267948966
+channel = "monk_shortcut"
+open_offset = Vector2(0, -260)
+open_speed = 420.0
+
+[node name="PitDeathZone1" parent="." instance=ExtResource("10_death")]
+position = Vector2(480, 120)
+scale = Vector2(5, 1)
+
+[node name="PitDeathZone2" parent="." instance=ExtResource("10_death")]
+position = Vector2(1440, 120)
+scale = Vector2(5, 1)
+
+[node name="PitDeathZone3" parent="." instance=ExtResource("10_death")]
+position = Vector2(2400, 120)
+scale = Vector2(5, 1)
+
+[node name="PitDeathZone4" parent="." instance=ExtResource("10_death")]
+position = Vector2(3360, 120)
+scale = Vector2(5, 1)
+
+[node name="SafeRespawn" type="Marker2D" parent="."]
 position = Vector2(180, -42)
 
-[node name="Player" parent="." index="4"]
+[node name="Player" parent="." instance=ExtResource("2_player")]
 position = Vector2(180, -42)
-
-[node name="ToRoad" parent="." instance=ExtResource("6_r6")]
-
-position = Vector2(96, -70)
-
-target_scene = "res://scenes/world/road_to_castle.tscn"
-
-target_spawn_id = "FromJourney"
-
-[node name="ToSanctum" parent="." instance=ExtResource("6_r6")]
-
-position = Vector2(4200, -70)
-
-target_scene = "res://scenes/world/monk_sanctum.tscn"
-
-target_spawn_id = "FromJourney"
 
 [node name="FromRoad" type="Marker2D" parent="."]
 position = Vector2(210, -42)
 
 [node name="FromSanctum" type="Marker2D" parent="."]
-position = Vector2(4080, -42)
+position = Vector2(3380, -7162)
 
-[node name="DashPickup" parent="." instance=ExtResource("7_r7")]
-position = Vector2(900, -90)
-ability = "dash"
-color = Color(0.45, 0.85, 0.95, 1)
+[node name="ToRoad" parent="." instance=ExtResource("3_doorway")]
+position = Vector2(96, -70)
+target_scene = "res://scenes/world/road_to_castle.tscn"
+target_spawn_id = "FromJourney"
 
-[node name="JourneyLabel" type="Label" parent="."]
-offset_left = 640.0
-offset_top = -190.0
-offset_right = 1100.0
-offset_bottom = -150.0
-theme_override_colors/font_color = Color(0.85, 0.8, 0.7, 1)
-theme_override_font_sizes/font_size = 24
-text = "BEAT 3 - JOURNEY TO THE MONK (placeholder)"
-
-[node name="PatrolEnemy" parent="." instance=ExtResource("3_r3")]
-position = Vector2(2100, -42)
-patrol_radius = 220.0
-
-[node name="CinderStalker" parent="." instance=ExtResource("4_r4")]
-position = Vector2(2750, -36)
-
-[node name="PallidCantor" parent="." instance=ExtResource("5_r5")]
-position = Vector2(3350, -45)
-start_facing = -1.0
+[node name="ToSanctum" parent="." instance=ExtResource("3_doorway")]
+position = Vector2(3460, -7190)
+target_scene = "res://scenes/world/monk_sanctum.tscn"
+target_spawn_id = "FromJourney"

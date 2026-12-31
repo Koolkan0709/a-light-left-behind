@@ -3,7 +3,7 @@ extends CharacterBody2D
 
 enum AttackState { NONE, WINDUP, ACTIVE, COOLDOWN }
 enum AttackKind { LIGHT, HEAVY }
-enum AttackDir { HORIZONTAL, DOWN }
+enum AttackDir { HORIZONTAL, DOWN, UP }
 
 @export_group("Movement (1920x1080 / 3x Scale)")
 @export var speed := 540.0
@@ -125,6 +125,7 @@ signal blessing_broken
 @onready var attack_shape: CollisionShape2D = $AttackPivot/Hitbox/CollisionShape2D
 @onready var attack_visual: Node2D = $AttackPivot/Hitbox/Visual
 @onready var down_visual: Node2D = $AttackPivot/Hitbox/DownVisual
+@onready var up_visual: Node2D = $AttackPivot/Hitbox/UpVisual
 
 var hp: int = 0
 var is_invulnerable: bool = false
@@ -188,15 +189,18 @@ func _ready() -> void:
 	attack_shape.disabled = true
 	attack_visual.visible = false
 	down_visual.visible = false
+	up_visual.visible = false
 	attack_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	attack_hitbox.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	attack_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	down_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	up_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if attack_shape.shape != null:
 		attack_shape.shape = attack_shape.shape.duplicate()
 	attack_hitbox.body_entered.connect(_on_attack_hitbox_body_entered)
 	attack_visual.reset_physics_interpolation()
 	down_visual.reset_physics_interpolation()
+	up_visual.reset_physics_interpolation()
 	refresh_unlocks()
 
 	var saved_hp: int = SceneTransition.get_saved_hp()
@@ -433,6 +437,11 @@ func _try_start_light() -> bool:
 	if _roll_timer > 0.0 or _dash_timer > 0.0 or _light_cooldown_timer > 0.0:
 		return false
 	_buffer_light = 0.0
+	if Input.is_action_pressed("aim_up"):
+		_combo_index = -1
+		_combo_window_timer = 0.0
+		_start_attack(AttackKind.LIGHT, AttackDir.UP, air_attack_damage, air_attack_knockback, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 54.0, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.0, -1)
+		return true
 	if not is_on_floor():
 		_combo_index = -1
 		_combo_window_timer = 0.0
@@ -464,6 +473,9 @@ func _try_start_heavy() -> bool:
 	_buffer_heavy = 0.0
 	_combo_index = -1
 	_combo_window_timer = 0.0
+	if Input.is_action_pressed("aim_up"):
+		_start_attack(AttackKind.HEAVY, AttackDir.UP, heavy_damage, heavy_knockback, heavy_windup, heavy_active, heavy_cooldown, heavy_reach, heavy_hitstop, heavy_shake, Color(1.0, 0.4, 0.2), 0.0, 0.0, -1)
+		return true
 	_start_attack(AttackKind.HEAVY, AttackDir.HORIZONTAL, heavy_damage, heavy_knockback, heavy_windup, heavy_active, heavy_cooldown, heavy_reach, heavy_hitstop, heavy_shake, Color(1.0, 0.4, 0.2), heavy_lunge, 0.0, -1)
 	return true
 
@@ -506,6 +518,9 @@ func _apply_attack_geometry() -> void:
 		if _attack_dir == AttackDir.DOWN:
 			rect.size = Vector2(42, 60)
 			attack_shape.position = Vector2(0.0, 52.0)
+		elif _attack_dir == AttackDir.UP:
+			rect.size = Vector2(42, 60)
+			attack_shape.position = Vector2(0.0, -52.0)
 		else:
 			attack_shape.position = Vector2(_attack_reach, 0.0)
 
@@ -559,14 +574,17 @@ func _cancel_attack(reset_combo := true) -> void:
 
 func _show_swing_visual(color: Color, windup: bool) -> void:
 	var is_down := _attack_dir == AttackDir.DOWN
-	attack_visual.visible = not is_down
+	var is_up := _attack_dir == AttackDir.UP
+	attack_visual.visible = not is_down and not is_up
 	down_visual.visible = is_down
+	up_visual.visible = is_up
 	var alpha := 0.45 if windup else 1.0
-	if is_down:
-		down_visual.modulate = Color(color.r, color.g, color.b, alpha)
-		down_visual.scale = Vector2.ONE
-		down_visual.rotation = 0.0
-		down_visual.reset_physics_interpolation()
+	if is_down or is_up:
+		var vertical_visual := down_visual if is_down else up_visual
+		vertical_visual.modulate = Color(color.r, color.g, color.b, alpha)
+		vertical_visual.scale = Vector2.ONE
+		vertical_visual.rotation = 0.0
+		vertical_visual.reset_physics_interpolation()
 	else:
 		attack_visual.position = Vector2(_attack_reach, 0.0)
 		attack_visual.rotation = 0.0
@@ -586,6 +604,11 @@ func _hide_swing_visual() -> void:
 	down_visual.rotation = 0.0
 	down_visual.modulate = Color.WHITE
 	down_visual.reset_physics_interpolation()
+	up_visual.visible = false
+	up_visual.scale = Vector2.ONE
+	up_visual.rotation = 0.0
+	up_visual.modulate = Color.WHITE
+	up_visual.reset_physics_interpolation()
 
 func _on_attack_hitbox_body_entered(body: Node2D) -> void:
 	_try_hit(body)
@@ -676,10 +699,11 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_do
 	return true
 
 ## Scripted arena-wide dark surge: ignores roll/hurt i-frames, leaves 1 HP and never kills.
-func apply_surge(knockback: Vector2) -> bool:
+func apply_surge(knockback: Vector2, invuln_time := 2.0) -> bool:
 	if _is_dead or SceneTransition.is_busy():
 		return false
 	_trigger_blessing_break(knockback)
+	_hurt_invuln_timer = maxf(_hurt_invuln_timer, invuln_time)
 	return true
 
 func _trigger_blessing_break(knockback: Vector2) -> void:

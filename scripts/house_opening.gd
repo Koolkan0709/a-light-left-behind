@@ -3,7 +3,7 @@ extends Node
 ## Opening beat inside the younger brother's house: read the letter under the
 ## front door, take the climbing gear from the armory, then the door unlocks.
 
-@export_multiline var letter_text := "Little brother,\n\nThe kingdom beyond the ridge has fallen, and something old stirs beneath its silent walls. I could not sit idle while it calls. Do not follow without your gear — the cliffs remember no mercy, and the old paths are broken.\n\nKeep the lamp lit until I return.\n\n— Your brother"
+@export_multiline var letter_text := "Little brother,\nYou will not have expected to see my hand again. We left much unsaid, and what we did say, we said badly.\nThings are not well at home. I have tried everything a sensible man would try. Now I am going to try the other things.\nThere is a place past the old road where, I am told, nothing is refused to those willing to pay. I did not ask the price. I find I do not care to.\nI have packed the way we were taught to, when there may be no walking back.\nI want nothing from you. I only could not leave without one person knowing which way I went.\nYour brother"
 
 var _parent: Node
 var _player: Player

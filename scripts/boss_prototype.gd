@@ -60,13 +60,17 @@ const BODY_HALF_HEIGHT := 129.0
 
 @export_group("Surge (Locked Beat)")
 @export var surge_trigger_hp := 21
-@export var surge_snap_time := 0.1
-@export var surge_time := 0.22
-@export var surge_speed := 900.0
+@export var surge_snap_time := 0.35
+@export var surge_wait_time := 2.0
+@export var surge_invuln_time := 2.0
 @export var surge_damage := 99
 @export var surge_knockback := 560.0
 @export var surge_lift := -260.0
 @export var surge_recover_time := 0.9
+@export var surge_arena_margin := 150.0
+@export var surge_leap_lift := 1100.0
+@export var surge_light_radius := 190.0
+@export var surge_darkness := 0.96
 @export var surge_aura_color := Color(0.28, 0.06, 0.38, 0.55)
 @export var chain_flash_color := Color(1.0, 0.62, 0.95, 0.95)
 @export var chain_dim_color := Color(0.25, 0.08, 0.32, 0.55)
@@ -97,8 +101,6 @@ const BODY_HALF_HEIGHT := 129.0
 @export var lunge_box_size := Vector2(150, 176)
 @export var lunge_box_color := Color(1.0, 0.52, 0.3, 0.65)
 @export var slam_box_color := Color(1.0, 0.4, 0.2, 0.65)
-@export var surge_box_size := Vector2(160, 230)
-@export var surge_box_color := Color(1.0, 0.96, 0.85, 0.9)
 
 signal phase_changed(phase: int)
 signal surge_started
@@ -112,6 +114,11 @@ signal defeated
 @onready var _attack_rect: ColorRect = $AttackHitbox/Visual/ColorRect
 @onready var _surge_aura: ColorRect = get_node_or_null("SurgeAura") as ColorRect
 @onready var _chains: Node2D = get_node_or_null("Visual/Chains") as Node2D
+@onready var _arm_left: ColorRect = get_node_or_null("Visual/ArmLeft") as ColorRect
+@onready var _arm_right: ColorRect = get_node_or_null("Visual/ArmRight") as ColorRect
+@onready var _surge_overlay: CanvasLayer = get_node_or_null("SurgeOverlay") as CanvasLayer
+@onready var _darkness: ColorRect = get_node_or_null("SurgeOverlay/Darkness") as ColorRect
+@onready var _warnings: Control = get_node_or_null("SurgeOverlay/Warnings") as Control
 
 var _state := State.DORMANT
 var _phase := 0
@@ -128,6 +135,9 @@ var _combo_step := -1
 var _recover_next := RecoverNext.IDLE
 var _surge_stage := 0
 var _surge_anim := 0.0
+var _surge_leap_timer := 0.0
+var _dark_active := false
+var _dark_material: ShaderMaterial
 var _wake_t := 0.0
 var _visual_frame := 0
 var _player: Player
@@ -144,6 +154,8 @@ func _ready() -> void:
 		for child in _chains.get_children():
 			if child is ColorRect:
 				_chain_rects.append(child as ColorRect)
+	if _darkness != null:
+		_dark_material = _darkness.material as ShaderMaterial
 	_enter_dormant()
 
 func _physics_process(delta: float) -> void:
@@ -151,8 +163,9 @@ func _physics_process(delta: float) -> void:
 		_tick_respawn(delta)
 		return
 	_tick_flash(delta)
-	_tick_contact_damage()
 	_player = get_tree().get_first_node_in_group("player") as Player
+	if _state != State.SURGE:
+		_tick_boss_contact_damage()
 	var suppressed := _is_suppressed()
 	var surging := _state == State.SURGE
 	match _state:
@@ -185,6 +198,7 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			pass
 	_update_visual_motion(delta, suppressed, surging)
+	_update_darkness()
 
 func _allows_knockback(_is_heavy: bool) -> bool:
 	return false
@@ -215,6 +229,8 @@ func _die() -> void:
 	_combo_step = -1
 	_surge_stage = 0
 	_cancel_attack()
+	_clear_darkness()
+	_show_surge_arms(false)
 	if _title_bar != null:
 		_title_bar.visible = false
 	if _surge_aura != null:
@@ -256,6 +272,8 @@ func _enter_dormant() -> void:
 	_think_timer = 0.0
 	velocity.x = 0.0
 	_cancel_attack()
+	_clear_darkness()
+	_show_surge_arms(false)
 	if _pacing != null:
 		_pacing.reset()
 	if _surge_aura != null:
@@ -600,14 +618,16 @@ func _begin_surge() -> void:
 	_state = State.SURGE
 	_surge_stage = 0
 	_surge_anim = 0.0
+	_surge_leap_timer = 0.0
 	_state_timer = surge_snap_time
 	velocity.x = 0.0
 	_cancel_attack()
 	_face_player()
 	_face_visual()
-	_target_pose_scale = Vector2(0.94, 1.08)
+	_target_pose_scale = Vector2(0.96, 1.06)
 	_target_pose_offset = Vector2.ZERO
 	_set_pose(_target_pose_scale, _target_pose_offset)
+	_show_surge_arms(true)
 	if _visual != null:
 		_visual.set_tint(surge_tint)
 	if _surge_aura != null:
@@ -630,31 +650,36 @@ func _tick_surge(delta: float) -> void:
 		move_and_slide()
 		_face_player()
 		var t := 1.0 - clampf(_state_timer / maxf(surge_snap_time, 0.01), 0.0, 1.0)
-		_target_pose_scale = Vector2(0.94, 1.08).lerp(Vector2(1.12, 0.94), smoothstep(0.0, 1.0, t))
+		_target_pose_scale = Vector2(0.96, 1.06).lerp(Vector2(0.88, 1.14), smoothstep(0.0, 1.0, t))
 		_target_pose_offset = Vector2.ZERO
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			_surge_stage = 1
-			_state_timer = surge_time
-			_hit_bodies.clear()
-			velocity.x = _facing * surge_speed
-			_face_visual()
-			_target_pose_scale = Vector2(1.26, 0.9)
-			_target_pose_offset = Vector2.ZERO
-			_enable_attack(surge_box_size, Vector2(_facing * 105.0, 0.0), surge_box_color)
-			VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), _facing, 1.6)
-			VfxHelper.hit_spark(_vfx_parent(), global_position, surge_tint, true)
-	else:
-		velocity.x = _facing * surge_speed
-		move_and_slide()
-		if not _surge_hit_applied:
 			_surge_hit_applied = true
+			_activate_darkness()
 			_apply_surge_hit()
-		var wobble := sin(_surge_anim * 42.0) * 0.025
-		_target_pose_scale = Vector2(1.26 + wobble, 0.9 - wobble * 0.6)
+			_start_surge_leap()
+	elif _surge_stage == 1:
+		_surge_leap_timer += delta
+		move_and_slide()
+		_face_player()
+		_target_pose_scale = Vector2(0.94, 1.08)
+		_target_pose_offset = Vector2.ZERO
+		if _surge_leap_timer > 0.1 and is_on_floor():
+			velocity.x = 0.0
+			_surge_stage = 2
+			_state_timer = surge_wait_time
+			_target_pose_scale = Vector2.ONE
+			_target_pose_offset = Vector2.ZERO
+			VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), 0.0, 1.5)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, knockback_friction * delta)
+		move_and_slide()
+		_face_player()
+		_target_pose_scale = Vector2.ONE
 		_target_pose_offset = Vector2.ZERO
 		_state_timer -= delta
-		if _state_timer <= 0.0 or is_on_wall():
+		if _state_timer <= 0.0:
 			_end_surge()
 
 func _end_surge() -> void:
@@ -662,6 +687,7 @@ func _end_surge() -> void:
 	velocity.x = 0.0
 	_surge_stage = 0
 	_surge_hit_applied = false
+	_show_surge_arms(false)
 	if _surge_aura != null:
 		_surge_aura.visible = false
 	if _phase < 2:
@@ -671,6 +697,125 @@ func _end_surge() -> void:
 		_pacing.reset()
 	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(0.85, 0.8, 0.95, 1.0), false)
 	_start_recover(surge_recover_time, RecoverNext.IDLE)
+
+func _show_surge_arms(raised: bool) -> void:
+	if _arm_left != null:
+		_arm_left.visible = raised
+	if _arm_right != null:
+		_arm_right.visible = raised
+
+func _start_surge_leap() -> void:
+	_surge_leap_timer = 0.0
+	var target_x := _far_side_x()
+	var dx := target_x - global_position.x
+	var lift := maxf(surge_leap_lift, 200.0)
+	var air_time := maxf(2.0 * lift / maxf(gravity, 1.0), 0.2)
+	velocity = Vector2(dx / air_time, -lift)
+	VfxHelper.dust_puff(_vfx_parent(), _feet_pos(), signf(dx) if not is_zero_approx(dx) else 1.0, 1.8)
+	VfxHelper.hit_spark(_vfx_parent(), global_position, surge_tint, true)
+
+func _arena_bounds() -> Vector2:
+	var parent := get_parent()
+	if parent != null:
+		var left = parent.get("limit_left")
+		var right = parent.get("limit_right")
+		if left != null and right != null and float(right) > float(left):
+			return Vector2(float(left), float(right))
+	return Vector2(global_position.x - 600.0, global_position.x + 600.0)
+
+func _far_side_x() -> float:
+	var bounds := _arena_bounds()
+	var margin := minf(surge_arena_margin, (bounds.y - bounds.x) * 0.25)
+	var left_x := bounds.x + margin
+	var right_x := bounds.y - margin
+	var player_x := global_position.x
+	if _valid_player():
+		player_x = _player.global_position.x
+	var mid := (left_x + right_x) * 0.5
+	return right_x if player_x <= mid else left_x
+
+func _activate_darkness() -> void:
+	_dark_active = true
+	if _surge_overlay != null:
+		_surge_overlay.visible = true
+	if _dark_material != null:
+		_dark_material.set_shader_parameter("darkness", surge_darkness)
+		_dark_material.set_shader_parameter("light_radius", surge_light_radius)
+
+func _clear_darkness() -> void:
+	_dark_active = false
+	if _surge_overlay != null:
+		_surge_overlay.visible = false
+	if _warnings != null:
+		_warnings.call("set_boxes", [])
+
+func _update_darkness() -> void:
+	if not _dark_active:
+		return
+	if _surge_overlay != null:
+		_surge_overlay.visible = true
+	var p := get_tree().get_first_node_in_group("player") as Player
+	if p != null and _dark_material != null:
+		var screen_pos: Vector2 = get_viewport().get_canvas_transform() * p.global_position
+		_dark_material.set_shader_parameter("light_center", screen_pos)
+		_dark_material.set_shader_parameter("light_radius", surge_light_radius)
+	_update_warning_boxes()
+
+func _update_warning_boxes() -> void:
+	if _warnings == null:
+		return
+	var boxes: Array = []
+	var warn_color := Color(1.0, 0.58, 0.28, 0.30)
+	match _state:
+		State.LUNGE_TELEGRAPH:
+			var sweep := lunge_speed * lunge_active_time * 2.0
+			var box_size := Vector2(lunge_box_size.x + sweep, lunge_box_size.y)
+			var near_x := global_position.x + _facing * (lunge_reach - lunge_box_size.x * 0.5)
+			var center_x := near_x + _facing * box_size.x * 0.5
+			var center := Vector2(center_x, global_position.y - 8.0)
+			boxes.append({"rect": Rect2(center - box_size * 0.5, box_size), "color": warn_color})
+		State.LUNGE:
+			if _attack_visual != null and _attack_visual.visible:
+				boxes.append(_world_attack_box())
+		State.SLAM_TELEGRAPH:
+			var offset := Vector2(_facing * slam_reach, BODY_HALF_HEIGHT - slam_height * 0.5)
+			var center := global_position + offset
+			boxes.append({"rect": Rect2(center - Vector2(slam_width, slam_height) * 0.5, Vector2(slam_width, slam_height)), "color": warn_color})
+		State.SLAM:
+			if _attack_visual != null and _attack_visual.visible:
+				boxes.append(_world_attack_box())
+		State.SHOCKWAVE_TELEGRAPH, State.SHOCKWAVE:
+			var bounds := _arena_bounds()
+			var start_x := global_position.x + _facing * 70.0
+			var end_x := bounds.y if _facing > 0.0 else bounds.x
+			var lane := Rect2(Vector2(minf(start_x, end_x), _feet_pos().y - 52.0), Vector2(absf(end_x - start_x), 52.0))
+			boxes.append({"rect": lane, "color": warn_color})
+	for node in get_tree().get_nodes_in_group("enemy_projectiles"):
+		var proj := node as EnemyProjectile
+		if proj != null and is_instance_valid(proj):
+			boxes.append({"rect": Rect2(proj.global_position - proj.size * 0.5, proj.size), "color": Color(1.0, 0.46, 0.24, 0.85)})
+	_warnings.call("set_boxes", boxes)
+
+func _world_attack_box() -> Dictionary:
+	var rect_shape := _attack_shape.shape as RectangleShape2D
+	var size := rect_shape.size if rect_shape != null else lunge_box_size
+	var center := _attack_hitbox.to_global(_attack_shape.position)
+	return {"rect": Rect2(center - size * 0.5, size), "color": Color(1.0, 0.42, 0.2, 0.45)}
+
+func _tick_boss_contact_damage() -> void:
+	# Boss contact respects roll i-frames so it stays avoidable near a wall.
+	if _dead or contact_damage <= 0 or _contact_hitbox == null or not _contact_hitbox.monitoring:
+		return
+	for body in _contact_hitbox.get_overlapping_bodies():
+		if not body.has_method("take_damage") or not body.has_method("is_alive"):
+			continue
+		if not body.call("is_alive"):
+			continue
+		var dir := signf(body.global_position.x - global_position.x)
+		if is_zero_approx(dir):
+			dir = 1.0
+		if body.call("take_damage", contact_damage, Vector2(dir * contact_knockback, contact_lift)):
+			break
 
 # --- Phase logic --------------------------------------------------------------
 
@@ -756,7 +901,7 @@ func _apply_surge_hit() -> void:
 	if not _valid_player():
 		return
 	if _player.has_method("apply_surge"):
-		_player.call("apply_surge", Vector2(_facing * surge_knockback, surge_lift))
+		_player.call("apply_surge", Vector2(_facing * surge_knockback, surge_lift), surge_invuln_time)
 
 func _valid_player() -> bool:
 	return _player != null and is_instance_valid(_player) and _player.is_alive()

@@ -773,7 +773,10 @@ func _run() -> void:
 	_check(boss.hp == 21 and boss._state == BossPrototype.State.SURGE and boss._surged and not boss.is_dead(), "single big hit cannot skip the 21 HP Surge")
 	_check(not boss._is_suppressed() and is_equal_approx(boss._state_delta(1.0), 1.0), "Surge releases local clock to smooth 60fps")
 	_check(boss._surge_aura.visible and boss._chains.visible, "Surge visibly shows dark power taking control")
+	_check(boss._arm_left.visible and boss._arm_right.visible, "Surge raises the boss arms")
+	_check(not boss._dark_active and not boss._surge_overlay.visible, "Surge darkness waits for the arms-raise windup")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "Surge never alters Engine.time_scale")
+	var surge_origin_x := boss.global_position.x
 	var surge_guard := 0
 	while p.has_blessing and surge_guard < 120:
 		await get_tree().physics_frame
@@ -781,18 +784,34 @@ func _run() -> void:
 	_check(not p.has_blessing and GameState.has_blessing, "blessed surge spends current-life Blessing without losing it permanently")
 	_check(p.hp == 1 and p.is_alive(), "dark-power surge leaves the player at 1 HP")
 	_check(p.velocity.x < 0.0, "surge knocks the player back")
+	_check(boss._dark_active and boss._surge_overlay.visible, "surge floods the room with darkness")
+	_check(boss._warnings != null and boss._warnings.visible, "surge keeps a warning layer above the darkness")
+	var hp_before_immune := p.hp
+	_check(not p.take_damage(1, Vector2.ZERO) and p.hp == hp_before_immune, "surge grants 2 seconds of immunity")
 	var fresh_player: Player = load("res://scenes/player.tscn").instantiate()
 	add_child(fresh_player)
 	_check(fresh_player.has_blessing, "respawned player receives Blessing back from GameState")
 	fresh_player.queue_free()
 	await get_tree().process_frame
 	var phase2_guard := 0
-	while boss._state != BossPrototype.State.RECOVER and phase2_guard < 240:
+	while boss._state != BossPrototype.State.RECOVER and phase2_guard < 360:
 		await get_tree().physics_frame
 		phase2_guard += 1
 	_check(boss._phase == 2 and boss._surged and boss._state == BossPrototype.State.RECOVER, "Surge ends in phase 2 recovery")
+	_check(boss.global_position.x > surge_origin_x + 300.0, "surge leap carries the boss to the far side of the arena")
+	_check(absf(boss.global_position.x - p.global_position.x) > 400.0, "surge boss waits on the far side away from the player")
+	_check(boss._dark_active and boss._surge_overlay.visible, "surge darkness persists after the surge ends")
+	_check(not boss._arm_left.visible and not boss._arm_right.visible and not boss._surge_aura.visible, "surge arms and aura drop when the surge ends")
 	_check(is_equal_approx(boss._state_delta(1.0), 0.5 * boss.phase2_tempo_multiplier), "phase 2 runs faster combo tempo")
 	p.is_invulnerable = true
+	boss._enter_idle(false)
+	boss._start_lunge()
+	await get_tree().physics_frame
+	_check(boss._state == BossPrototype.State.LUNGE_TELEGRAPH and boss._warnings.boxes.size() >= 1, "boss attack warnings stay visible in surge darkness")
+	boss._enter_lunge_active()
+	await get_tree().physics_frame
+	_check(boss._warnings.boxes.size() >= 1, "active attack box is drawn above surge darkness")
+	boss._enter_idle(false)
 
 	# Phase 2: combo debuts slam -> lunge -> shockwave, then exhaustion punish window.
 	boss._enter_idle(false)
@@ -828,6 +847,7 @@ func _run() -> void:
 	boss.take_damage(999, 0.0, true)
 	_check(boss.is_dead() and boss._state == BossPrototype.State.DEAD, "boss dies at 0 HP")
 	_check(not boss._title_bar.visible and not boss._visual.visible, "boss death hides title bar and visual")
+	_check(not boss._dark_active and not boss._surge_overlay.visible, "boss death clears surge darkness")
 	_check(not test_door.get("locked"), "boss victory unlocks the exit doorway")
 	_check(GameState.is_channel_active("boss_defeated"), "boss victory sets the boss_defeated channel")
 	await get_tree().physics_frame
@@ -839,6 +859,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	_check(not boss.is_dead() and boss.hp == boss.max_hp and boss.hp == 60 and boss._state == BossPrototype.State.DORMANT and not boss._surged, "boss respawn resets to 60 HP dormant and surge-ready")
 	_check(not boss._title_bar.visible and boss._visual.visible and not boss._collision_shape.disabled, "boss respawn restores visual and collision")
+	_check(not boss._dark_active and not boss._surge_overlay.visible and not boss._arm_left.visible, "retry restores normal light and hides surge arms")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss fight leaves Engine.time_scale at 1.0")
 	boss._awaken()
 	var retry_wake_guard := 0
@@ -855,6 +876,7 @@ func _run() -> void:
 	await _run_phase_f_checks(p)
 	await _run_phase_h_checks(p)
 	await _run_phase_g_checks(p)
+	await _run_phase_part6_checks(p)
 
 	# Dark-power surge never kills, even without Blessing (kept last).
 	p.is_invulnerable = false
@@ -1307,7 +1329,6 @@ func _run_phase_f_checks(p: Player) -> void:
 	SceneTransition.next_spawn_id = "CastleInterior"
 	var interior_retry: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
 	add_child(interior_retry)
-	await get_tree().process_frame
 	var retry_player := interior_retry.get_node("Player") as Player
 	var castle_shrine := interior_retry.get_node_or_null("CastleShrine") as CheckpointShrine
 	_check(castle_shrine != null and retry_player.global_position.distance_to(castle_shrine.global_position + castle_shrine.respawn_offset) < 2.0, "arena retry spawns at the pre-arena shrine")
@@ -1837,6 +1858,299 @@ func _check_attack_then_movement(p: Player, attack_facing: float, hold_action: S
 	p._roll_cooldown_timer = 0.0
 	p._light_cooldown_timer = 0.0
 	await get_tree().physics_frame
+
+func _key_codes_for_action(action: String) -> Array:
+	var out: Array = []
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var k := ev as InputEventKey
+			out.append(int(k.physical_keycode) if k.physical_keycode != 0 else int(k.keycode))
+	return out
+
+func _joy_buttons_for_action(action: String) -> Array:
+	var out: Array = []
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			out.append(int((ev as InputEventJoypadButton).button_index))
+	return out
+
+func _has_stick_up(action: String) -> bool:
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadMotion:
+			var m := ev as InputEventJoypadMotion
+			if m.axis == JOY_AXIS_LEFT_Y and m.axis_value < -0.5:
+				return true
+	return false
+
+func _verify_up_attack(p: Player, on_ground: bool, heavy: bool, weapon: bool) -> void:
+	p._cancel_attack(true)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._light_cooldown_timer = 0.0
+	p._heavy_cooldown_timer = 0.0
+	p._dash_cooldown_timer = 0.0
+	p._roll_cooldown_timer = 0.0
+	p._buffer_light = 0.0
+	p._buffer_heavy = 0.0
+	p._buffer_dash = 0.0
+	p._buffer_roll = 0.0
+	p._combo_index = -1
+	p._combo_window_timer = 0.0
+	p.is_invulnerable = true
+	p._set_hp(p.max_hp)
+	p.has_weapon = weapon
+	p.has_heavy = heavy
+	p._facing = 1.0
+	p._sync_facing_visuals()
+	Input.action_release("crouch")
+	Input.action_release("aim_up")
+	p.global_position = Vector2(-420, -42) if on_ground else Vector2(-420, -800)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("aim_up")
+	if heavy:
+		p._buffer_heavy = 0.2
+	else:
+		p._buffer_light = 0.2
+	var guard := 0
+	while p._attack_state == Player.AttackState.NONE and guard < 20:
+		await get_tree().physics_frame
+		guard += 1
+	var label := "%s %s %s" % ["ground" if on_ground else "air", "heavy" if heavy else "light", "weapon" if weapon else "fists"]
+	_check(p._attack_dir == Player.AttackDir.UP, "up attack picks UP (%s)" % label)
+	var frames := 0
+	var pose_ok := true
+	var rect_ok := true
+	var geom_ok := true
+	var saw_active := false
+	while p._attack_state != Player.AttackState.NONE and frames < 180:
+		if p._attack_dir != Player.AttackDir.UP:
+			pose_ok = false
+		if not is_zero_approx(p.up_visual.rotation) or not p.up_visual.scale.is_equal_approx(Vector2.ONE):
+			pose_ok = false
+		if p.attack_visual.visible or p.down_visual.visible:
+			pose_ok = false
+		if p._attack_state != Player.AttackState.COOLDOWN and not p.up_visual.visible:
+			pose_ok = false
+		if p.is_attack_active():
+			saw_active = true
+			if not _visual_matches_hitbox(p, p.up_visual):
+				rect_ok = false
+			var hit := p.get_attack_rect_global()
+			var center_ok := absf(hit.get_center().y - (p.global_position.y - 52.0)) <= 1.0 and absf(hit.get_center().x - p.global_position.x) <= 1.0
+			if hit.size.distance_to(Vector2(42, 60)) > 0.5 or not center_ok:
+				geom_ok = false
+		await get_tree().physics_frame
+		frames += 1
+	Input.action_release("aim_up")
+	_check(pose_ok and frames > 2, "up attack visual is vertical from first frame (%s, %s frames)" % [label, str(frames)])
+	_check(rect_ok and saw_active, "up attack visible swing matches hitbox (%s)" % label)
+	_check(geom_ok, "up attack hitbox is 42x60 above the player (%s)" % label)
+	p._cancel_attack(true)
+	p._light_cooldown_timer = 0.0
+	p._heavy_cooldown_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p.has_weapon = false
+	p.has_heavy = false
+	p.is_invulnerable = false
+	await get_tree().physics_frame
+
+func _run_phase_part6_checks(p: Player) -> void:
+	# --- Part 6 A1: brother letter text, panel fit, town text ---
+	var expected_letter := "Little brother,\nYou will not have expected to see my hand again. We left much unsaid, and what we did say, we said badly.\nThings are not well at home. I have tried everything a sensible man would try. Now I am going to try the other things.\nThere is a place past the old road where, I am told, nothing is refused to those willing to pay. I did not ask the price. I find I do not care to.\nI have packed the way we were taught to, when there may be no walking back.\nI want nothing from you. I only could not leave without one person knowing which way I went.\nYour brother"
+	var opening_script := load("res://scripts/house_opening.gd") as Script
+	var opening_inst: Node = opening_script.new() if opening_script != null else null
+	_check(opening_inst != null and String(opening_inst.get("letter_text")) == expected_letter, "house letter uses the exact brother letter text")
+	if opening_inst != null:
+		opening_inst.free()
+	for text_path in ["res://scenes/world/brother_house.tscn", "res://scenes/world/town_start.tscn", "res://scripts/house_opening.gd"]:
+		var raw := FileAccess.get_file_as_string(text_path).to_lower()
+		_check(raw.find("fallen") == -1, "no fallen-kingdom text in %s" % text_path)
+	var house: Node = _load_unadded("res://scenes/world/brother_house.tscn")
+	if house != null:
+		add_child(house)
+		await get_tree().process_frame
+		var panel := house.get_node_or_null("TextLayer/Panel") as Control
+		var header := house.get_node_or_null("TextLayer/Panel/Header") as Label
+		var letter := house.get_node_or_null("TextLayer/Panel/LetterLabel") as Label
+		_check(letter != null and letter.text == expected_letter, "house letter panel shows the full letter")
+		if panel != null and header != null and letter != null:
+			var panel_rect := Rect2(Vector2.ZERO, panel.size)
+			_check(panel_rect.encloses(Rect2(header.position, header.size)) and panel_rect.encloses(Rect2(letter.position, letter.size)), "letter panel contains header and letter label")
+			var font := letter.get_theme_font("font")
+			var font_size := letter.get_theme_font_size("font_size")
+			var text_size := font.get_multiline_string_size(expected_letter, HORIZONTAL_ALIGNMENT_LEFT, letter.size.x, font_size)
+			_check(text_size.y <= letter.size.y, "letter text height %.1f fits inside label height %.1f" % [text_size.y, letter.size.y])
+		house.queue_free()
+		await get_tree().process_frame
+
+	# --- Part 6 A2: jump/aim/interact bindings and up attack ---
+	var jump_keys := _key_codes_for_action("jump")
+	_check(jump_keys.size() == 1 and int(jump_keys[0]) == KEY_SPACE, "jump is bound to Space only on keyboard (%s)" % str(jump_keys))
+	var jump_buttons := _joy_buttons_for_action("jump")
+	_check(jump_buttons.has(JOY_BUTTON_A), "jump bound to gamepad A")
+	_check(not jump_keys.has(KEY_W) and not jump_keys.has(KEY_UP), "W/Up no longer jump")
+	var aim_keys := _key_codes_for_action("aim_up")
+	_check(aim_keys.has(KEY_W) and aim_keys.has(KEY_UP), "aim_up bound to W and Up")
+	_check(_joy_buttons_for_action("aim_up").has(JOY_BUTTON_DPAD_UP) and _has_stick_up("aim_up"), "aim_up bound to D-pad up and stick up")
+	_check(not _joy_buttons_for_action("interact").has(JOY_BUTTON_DPAD_UP) and not _key_codes_for_action("interact").has(KEY_UP), "interact no longer uses D-pad up or Up arrow")
+	_check(p.has_double_jump == false, "double jump stays cut")
+	for on_ground in [true, false]:
+		for heavy in [false, true]:
+			for weapon in [false, true]:
+				await _verify_up_attack(p, on_ground, heavy, weapon)
+
+	# --- Part 6 B: monk_journey vertical climb structure and runtime ---
+	GameState.reset_defaults()
+	GameState.set_channel("monk_shortcut", false, false)
+	SceneTransition.next_spawn_id = ""
+	var journey: Node = _load_unadded("res://scenes/world/monk_journey.tscn")
+	_check(journey != null, "monk_journey loads")
+	if journey != null:
+		var height := float(journey.get("limit_bottom")) - float(journey.get("limit_top"))
+		_check(height >= 5760.0, "monk_journey is at least 8 screens tall (%.0f px)" % height)
+		_check(int(journey.get("limit_right")) - int(journey.get("limit_left")) >= 1280, "monk_journey is at least one screen wide")
+		add_child(journey)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var enemies := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is EnemyBase)
+		var gloam_count := enemies.filter(func(n: Node) -> bool: return n is Gloamwing).size()
+		var ground_count := enemies.filter(func(n: Node) -> bool: return not (n is Gloamwing)).size()
+		_check(enemies.size() >= 14, "monk_journey has at least 14 enemies (%d)" % enemies.size())
+		_check(gloam_count >= 3, "monk_journey has Gloamwings in shafts (%d)" % gloam_count)
+		_check(ground_count >= 4, "monk_journey has ground enemies on ledges (%d)" % ground_count)
+		var blades := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is SwingingBlade)
+		var blocks := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is FallingBlock)
+		var spikes := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is RhythmSpike)
+		var movers := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is MovingPlatform)
+		var crumbles := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is CrumblingPlatform)
+		_check(blades.size() >= 1 and blocks.size() >= 1 and spikes.size() >= 2, "monk_journey has blades, falling blocks and rhythm spikes")
+		_check(movers.size() >= 2 and crumbles.size() >= 3, "monk_journey has moving and crumbling platforms")
+		var death_zones := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool:
+			var scr: Variant = n.get_script()
+			return scr is Script and String((scr as Script).resource_path).ends_with("death_zone.gd"))
+		_check(death_zones.size() >= 1, "monk_journey has a death zone below")
+		var shrines := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is CheckpointShrine)
+		var shrine_ids: Array = shrines.map(func(n: Node) -> String: return String(n.get("checkpoint_id")))
+		_check(shrines.size() >= 2 and shrine_ids.has("MonkMid") and shrine_ids.has("MonkTop"), "monk_journey has mid and top shrines (%s)" % str(shrine_ids))
+		var pickup := journey.get_node_or_null("DashPickup")
+		var chimney_l := journey.get_node_or_null("Platforms/ChimneyLeft") as Node2D
+		var chimney_r := journey.get_node_or_null("Platforms/ChimneyRight") as Node2D
+		_check(pickup != null and String(pickup.get("ability")) == "dash", "monk_journey dash pickup exists")
+		if pickup != null and chimney_l != null and chimney_r != null:
+			var pshape := pickup.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			var prect := pshape.shape as RectangleShape2D if pshape != null else null
+			var inner_left := chimney_l.position.x + 40.0
+			var inner_right := chimney_r.position.x - 40.0
+			if prect != null:
+				var pl: float = (pickup as Node2D).position.x - prect.size.x * 0.5
+				var pr: float = (pickup as Node2D).position.x + prect.size.x * 0.5
+				_check(pickup.position.x > inner_left and pickup.position.x < inner_right, "dash pickup sits inside the chimney")
+				_check(pl - inner_left < 48.0 and inner_right - pr < 48.0, "dash pickup collider leaves no player-width gap in the chimney")
+				_check(prect.size.y >= 600.0, "dash pickup collider spans the chimney height")
+		var lever := journey.get_node_or_null("ShortcutLever")
+		var sgate := journey.get_node_or_null("ShortcutGate")
+		_check(lever != null and sgate != null and String(lever.get("channel")) == String(sgate.get("channel")) and String(lever.get("channel")) == "monk_shortcut", "shortcut lever and gate share a channel")
+		var mid_shrine := journey.get_node_or_null("MidShrine") as Node2D
+		if sgate != null and mid_shrine != null:
+			_check(sgate.position.y < mid_shrine.position.y - 200.0 and absf(sgate.position.x - mid_shrine.position.x) < 600.0, "shortcut gate opens a drop loop back toward the mid shrine")
+		# Traps warn before hurting.
+		var warned := {"blade": false, "block": false, "spike": false}
+		var dangerous_without_warn := false
+		for i in 240:
+			for b in blades:
+				if (b as SwingingBlade).get_state() == SwingingBlade.State.TELEGRAPH:
+					warned["blade"] = true
+				if (b as SwingingBlade).is_dangerous() and not warned["blade"]:
+					dangerous_without_warn = true
+			for b in blocks:
+				if (b as FallingBlock).get_state() == FallingBlock.State.TELEGRAPH:
+					warned["block"] = true
+				if (b as FallingBlock).is_dangerous() and not warned["block"]:
+					dangerous_without_warn = true
+			for s in spikes:
+				if (s as RhythmSpike).get_state() == RhythmSpike.State.WARNING:
+					warned["spike"] = true
+				if (s as RhythmSpike).is_dangerous() and not warned["spike"]:
+					dangerous_without_warn = true
+			await get_tree().physics_frame
+		_check(warned["blade"] and warned["block"] and warned["spike"] and not dangerous_without_warn, "every trap telegraphs before it can hurt (%s)" % str(warned))
+		# Locked fights close on entry and open only when every enemy inside is dead.
+		var fights := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is LockedFight)
+		_check(fights.size() >= 3, "monk_journey has at least 3 locked fight ledges (%d)" % fights.size())
+		var room_player := journey.get_node_or_null("Player") as Player
+		var fights_ok := true
+		var reset_ok := true
+		var skip_proof := true
+		var fail_log: Array = []
+		for f in fights:
+			var fight := f as LockedFight
+			var gl := fight.get_node_or_null(fight.gate_left) as StaticBody2D
+			var gr := fight.get_node_or_null(fight.gate_right) as StaticBody2D
+			var trig := fight.get_node_or_null(fight.trigger) as Area2D
+			if gl == null or gr == null or trig == null or room_player == null:
+				fights_ok = false
+				fail_log.append("missing nodes " + str(fight.name))
+				continue
+			var lcol := gl.get_node("CollisionShape2D") as CollisionShape2D
+			var rcol := gr.get_node("CollisionShape2D") as CollisionShape2D
+			var tshape := (trig.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D
+			if not lcol.disabled or not rcol.disabled:
+				fights_ok = false
+				fail_log.append(str(fight.name) + " gates start open")
+			if tshape.size.x < (gr.position.x - gl.position.x) - 180.0 or tshape.size.y < 400.0:
+				skip_proof = false
+				fail_log.append(str(fight.name) + " trigger too small " + str(tshape.size))
+			var f_enemies := fight.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is EnemyBase)
+			if f_enemies.is_empty():
+				fights_ok = false
+				fail_log.append(str(fight.name) + " no enemies")
+			for e in f_enemies:
+				if bool(e.get("respawn_on_rest")) or float(e.get("respawn_delay")) > 0.0:
+					reset_ok = false
+			room_player.global_position = trig.global_position
+			room_player.velocity = Vector2.ZERO
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			if not fight.is_active() or lcol.disabled or rcol.disabled:
+				fights_ok = false
+				fail_log.append("%s after enter active=%s lcol=%s rcol=%s" % [str(fight.name), str(fight.is_active()), str(lcol.disabled), str(rcol.disabled)])
+			# Kill all but one: gates must stay shut.
+			for i in f_enemies.size() - 1:
+				var enemy_i := f_enemies[i] as EnemyBase
+				enemy_i.take_damage(9999, 0.0, true)
+			await get_tree().physics_frame
+			if fight.is_cleared() or lcol.disabled:
+				fights_ok = false
+				fail_log.append(str(fight.name) + " opened early")
+			(f_enemies[f_enemies.size() - 1] as EnemyBase).take_damage(9999, 0.0, true)
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			if not fight.is_cleared() or not lcol.disabled or not rcol.disabled:
+				fights_ok = false
+				fail_log.append("%s after clear cleared=%s lcol=%s rcol=%s" % [str(fight.name), str(fight.is_cleared()), str(lcol.disabled), str(rcol.disabled)])
+			room_player.global_position = Vector2(180, -42)
+			room_player.velocity = Vector2.ZERO
+			await get_tree().physics_frame
+		_check(fights_ok, "locked fights close gates on entry and open only when all inside enemies die %s" % str(fail_log))
+		_check(reset_ok, "locked fight enemies never respawn without a scene reload")
+		_check(skip_proof, "locked fight triggers span the full interior between gates")
+		# Shortcut gate opens on the lever channel.
+		if sgate != null and lever != null:
+			var closed_pos: Vector2 = sgate.position
+			GameState.set_channel(String(lever.get("channel")), true, false)
+			for i in 90:
+				await get_tree().physics_frame
+			_check(sgate.position.distance_to(closed_pos) > 100.0, "shortcut gate opens when its lever channel activates")
+			GameState.set_channel(String(lever.get("channel")), false, false)
+		journey.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	GameState.reset_defaults()
 
 func _count_particles(node: Node) -> int:
 	var count := 0

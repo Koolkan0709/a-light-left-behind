@@ -1,8 +1,19 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/boss_prototype.gd" id="1_boss"]
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="2_visual"]
 [ext_resource type="Script" path="res://scripts/boss_pacing.gd" id="3_pacing"]
+[ext_resource type="Script" path="res://scripts/surge_warning_overlay.gd" id="4_warning"]
+
+[sub_resource type="Shader" id="Shader_surge_dark"]
+code = "shader_type canvas_item;\nuniform vec2 light_center = vec2(960.0, 540.0);\nuniform float light_radius = 190.0;\nuniform vec4 dark_color : source_color = vec4(0.015, 0.012, 0.025, 1.0);\nuniform float darkness = 0.96;\nvoid fragment() {\n\tfloat d = distance(FRAGCOORD.xy, light_center);\n\tfloat a = mix(0.0, darkness, smoothstep(light_radius * 0.55, light_radius * 1.45, d));\n\tCOLOR = vec4(dark_color.rgb, a);\n}"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_surge_dark"]
+shader = SubResource("Shader_surge_dark")
+shader_parameter/light_center = Vector2(960, 540)
+shader_parameter/light_radius = 190.0
+shader_parameter/dark_color = Color(0.015, 0.012, 0.025, 1)
+shader_parameter/darkness = 0.96
 
 [sub_resource type="RectangleShape2D" id="Rect_body"]
 size = Vector2(170, 258)
@@ -82,6 +93,24 @@ offset_right = -66.0
 offset_bottom = 94.0
 mouse_filter = 2
 color = Color(0.28, 0.25, 0.23, 1)
+
+[node name="ArmLeft" type="ColorRect" parent="Visual"]
+visible = false
+offset_left = -148.0
+offset_top = -268.0
+offset_right = -108.0
+offset_bottom = -112.0
+mouse_filter = 2
+color = Color(0.28, 0.12, 0.34, 1)
+
+[node name="ArmRight" type="ColorRect" parent="Visual"]
+visible = false
+offset_left = 108.0
+offset_top = -268.0
+offset_right = 148.0
+offset_bottom = -112.0
+mouse_filter = 2
+color = Color(0.28, 0.12, 0.34, 1)
 
 [node name="Chains" type="Node2D" parent="Visual"]
 visible = false
@@ -167,6 +196,29 @@ script = ExtResource("3_pacing")
 visual_fps_step = 6.0
 tremor_amplitude = 18.0
 tremor_frequency = 34.0
+
+[node name="SurgeOverlay" type="CanvasLayer" parent="."]
+visible = false
+layer = 5
+
+[node name="Darkness" type="ColorRect" parent="SurgeOverlay"]
+material = SubResource("ShaderMaterial_surge_dark")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.015, 0.012, 0.025, 1)
+
+[node name="Warnings" type="Control" parent="SurgeOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_warning")
 
 [node name="TitleBar" type="CanvasLayer" parent="."]
 visible = false
