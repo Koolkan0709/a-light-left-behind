@@ -6,6 +6,9 @@ extends Node
 const FADE_OUT_SECONDS := 0.14
 const FADE_IN_SECONDS := 0.18
 const DEATH_FADE_SECONDS := 0.22
+const TELEPORT_FADE_OUT_SECONDS := 0.32
+const TELEPORT_HOLD_SECONDS := 0.10
+const TELEPORT_FADE_IN_SECONDS := 0.36
 
 var next_spawn_id := ""
 var entry_spawn_id := ""
@@ -149,7 +152,7 @@ func teleport_player(player: Node, target: Vector2) -> void:
 	cancel_hitstop()
 	if player.has_method("begin_transition"):
 		player.call("begin_transition")
-	await _fade_to(1.0, 0.10)
+	await _fade_to(1.0, TELEPORT_FADE_OUT_SECONDS)
 	if is_instance_valid(player):
 		if player is CharacterBody2D:
 			(player as CharacterBody2D).global_position = target
@@ -161,8 +164,8 @@ func teleport_player(player: Node, target: Vector2) -> void:
 				cam.call("reset_shake")
 			cam.reset_smoothing()
 			cam.reset_physics_interpolation()
-	await get_tree().process_frame
-	await _fade_to(0.0, 0.14)
+	await _wait_real(TELEPORT_HOLD_SECONDS)
+	await _fade_to(0.0, TELEPORT_FADE_IN_SECONDS)
 	_busy = false
 
 func _finish_failed_transition() -> void:

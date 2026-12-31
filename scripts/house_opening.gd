@@ -38,6 +38,7 @@ func _ready() -> void:
 	if _gear_icon != null:
 		_gear_icon.visible = not GameState.has_climbing_gear
 	_refresh_door()
+	_update_prompt(false, false)
 
 func _physics_process(_delta: float) -> void:
 	if _player == null or _letter_spot == null or _armory_spot == null:
@@ -62,14 +63,17 @@ func _take_gear() -> void:
 		_player.refresh_unlocks()
 	if _gear_icon != null:
 		_gear_icon.visible = false
-	Toast.show_toast(_parent, "Climbing Gear — Wall Slide & Wall Jump")
-	_refresh_door()
+	# Door only opens once the letter has been read AND closed.
+	var opened := _refresh_door(false)
+	var text := "Climbing Gear - Wall Slide & Wall Jump"
+	if opened:
+		text += ". The front door is unlocked."
+	Toast.show_toast(_parent, text)
 
 func _toggle_letter() -> void:
 	if not _letter_read:
 		_letter_read = true
 		_set_panel_open(true)
-		_refresh_door()
 	else:
 		_set_panel_open(not _panel_open)
 
@@ -77,28 +81,32 @@ func _set_panel_open(open: bool) -> void:
 	_panel_open = open
 	if _letter_panel != null:
 		_letter_panel.visible = open
+	_refresh_door()
 
 func _update_prompt(near_letter: bool, near_armory: bool) -> void:
 	if _prompt == null:
 		return
-	if near_armory:
-		_prompt.text = "E — Take climbing gear"
-	elif near_letter and _panel_open:
-		_prompt.text = "E — Put the letter down"
+	var text := ""
+	if _panel_open or _parent.get_node_or_null("Toast") != null:
+		text = ""
+	elif near_armory:
+		text = "E - Take climbing gear"
 	elif near_letter and not _letter_read:
-		_prompt.text = "E — Read the letter"
+		text = "E - Read the letter"
 	elif near_letter:
-		_prompt.text = "E — Read the letter again"
-	else:
-		_prompt.text = ""
+		text = "E - Read the letter again"
+	_prompt.text = text
+	_prompt.visible = not text.is_empty()
 
-func _refresh_door() -> void:
-	var open := _letter_read and GameState.has_climbing_gear
+func _refresh_door(announce := true) -> bool:
+	var open := _letter_read and not _panel_open and GameState.has_climbing_gear
 	if _door != null and _door.has_method("set_locked"):
 		if bool(_door.get("locked")) != not open:
 			_door.call("set_locked", not open)
 	if _door_seal != null:
 		_door_seal.visible = not open
-	if open and not _door_was_open:
-		Toast.show_toast(_parent, "The front door is unlocked.")
+	var opened_now := open and not _door_was_open
 	_door_was_open = open
+	if opened_now and announce:
+		Toast.show_toast(_parent, "The front door is unlocked.")
+	return opened_now

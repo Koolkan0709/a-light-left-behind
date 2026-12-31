@@ -74,13 +74,15 @@ position = Vector2(1600, -160)
 position = Vector2(1830, -300)
 
 [node name="VoidTrapA" parent="." node_paths=PackedStringArray("respawn_marker") instance=ExtResource("9_r9")]
-position = Vector2(1296, 128)
+position = Vector2(1296, 115)
+scale = Vector2(1, 1.611111)
 mode = 1
 damage = 1
 respawn_marker = NodePath("../SafeRespawn")
 
 [node name="VoidTrapB" parent="." node_paths=PackedStringArray("respawn_marker") instance=ExtResource("9_r9")]
-position = Vector2(1440, 128)
+position = Vector2(1440, 115)
+scale = Vector2(1, 1.611111)
 mode = 1
 damage = 1
 respawn_marker = NodePath("../SafeRespawn")

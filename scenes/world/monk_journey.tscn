@@ -1,4 +1,4 @@
-[gd_scene load_steps=59 format=3]
+[gd_scene load_steps=62 format=3]
 
 
 [ext_resource type="Script" path="res://scripts/room_setup.gd" id="1_room"]
@@ -87,7 +87,7 @@ size = Vector2(280, 30)
 size = Vector2(60, 720)
 
 [sub_resource type="RectangleShape2D" id="Rect_16"]
-size = Vector2(60, 450)
+size = Vector2(60, 510)
 
 [sub_resource type="RectangleShape2D" id="Rect_17"]
 size = Vector2(620, 30)
@@ -114,48 +114,57 @@ size = Vector2(2000, 60)
 size = Vector2(450, 60)
 
 [sub_resource type="RectangleShape2D" id="Rect_25"]
-size = Vector2(1800, 30)
+size = Vector2(1880, 30)
 
 [sub_resource type="RectangleShape2D" id="Rect_26"]
-size = Vector2(260, 30)
-
-[sub_resource type="RectangleShape2D" id="Rect_27"]
 size = Vector2(280, 40)
 
-[sub_resource type="RectangleShape2D" id="Rect_28"]
+[sub_resource type="RectangleShape2D" id="Rect_27"]
 size = Vector2(60, 440)
 
-[sub_resource type="RectangleShape2D" id="Rect_29"]
-size = Vector2(200, 30)
+[sub_resource type="RectangleShape2D" id="Rect_28"]
+size = Vector2(220, 30)
 
-[sub_resource type="RectangleShape2D" id="Rect_30"]
+[sub_resource type="RectangleShape2D" id="Rect_29"]
 size = Vector2(2100, 60)
 
-[sub_resource type="RectangleShape2D" id="Rect_31"]
+[sub_resource type="RectangleShape2D" id="Rect_30"]
 size = Vector2(600, 60)
 
-[sub_resource type="RectangleShape2D" id="Rect_32"]
+[sub_resource type="RectangleShape2D" id="Rect_31"]
 size = Vector2(560, 80)
 
+[sub_resource type="RectangleShape2D" id="Rect_32"]
+size = Vector2(220, 22)
+
 [sub_resource type="RectangleShape2D" id="Rect_33"]
-size = Vector2(60, 100)
+size = Vector2(280, 22)
 
 [sub_resource type="RectangleShape2D" id="Rect_34"]
-size = Vector2(960.0, 540)
+size = Vector2(240, 22)
 
 [sub_resource type="RectangleShape2D" id="Rect_35"]
-size = Vector2(40, 540)
+size = Vector2(960.0, 540)
 
 [sub_resource type="RectangleShape2D" id="Rect_36"]
-size = Vector2(1800.0, 420)
+size = Vector2(40, 540)
 
 [sub_resource type="RectangleShape2D" id="Rect_37"]
-size = Vector2(40, 420)
+size = Vector2(230, 22)
 
 [sub_resource type="RectangleShape2D" id="Rect_38"]
-size = Vector2(1900.0, 480)
+size = Vector2(260, 22)
 
 [sub_resource type="RectangleShape2D" id="Rect_39"]
+size = Vector2(1800.0, 420)
+
+[sub_resource type="RectangleShape2D" id="Rect_40"]
+size = Vector2(40, 420)
+
+[sub_resource type="RectangleShape2D" id="Rect_41"]
+size = Vector2(1900.0, 480)
+
+[sub_resource type="RectangleShape2D" id="Rect_42"]
 size = Vector2(40, 480)
 
 
@@ -512,7 +521,7 @@ mouse_filter = 2
 color = Color(0.24, 0.22, 0.28, 1.0)
 
 [node name="S4RightWall" type="StaticBody2D" parent="Platforms"]
-position = Vector2(1670.0, -2955.0)
+position = Vector2(1670.0, -3475.0)
 collision_layer = 1
 collision_mask = 0
 
@@ -521,9 +530,9 @@ shape = SubResource("Rect_16")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/S4RightWall"]
 offset_left = -30.0
-offset_top = -225.0
+offset_top = -255.0
 offset_right = 30.0
-offset_bottom = 225.0
+offset_bottom = 255.0
 mouse_filter = 2
 color = Color(0.24, 0.22, 0.28, 1.0)
 
@@ -784,7 +793,7 @@ mouse_filter = 2
 color = Color(0.4, 0.36, 0.4, 1.0)
 
 [node name="J3" type="StaticBody2D" parent="Platforms"]
-position = Vector2(2160.0, -5265.0)
+position = Vector2(2200.0, -5265.0)
 collision_layer = 1
 collision_mask = 0
 
@@ -792,25 +801,25 @@ collision_mask = 0
 shape = SubResource("Rect_25")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/J3"]
-offset_left = -900.0
+offset_left = -940.0
 offset_top = -15.0
-offset_right = 900.0
+offset_right = 940.0
 offset_bottom = 15.0
 mouse_filter = 2
 color = Color(0.34, 0.32, 0.38, 1.0)
 
 [node name="J4" type="StaticBody2D" parent="Platforms"]
-position = Vector2(910.0, -5405.0)
+position = Vector2(930.0, -5405.0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/J4"]
-shape = SubResource("Rect_26")
+shape = SubResource("Rect_9")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/J4"]
-offset_left = -130.0
+offset_left = -150.0
 offset_top = -15.0
-offset_right = 130.0
+offset_right = 150.0
 offset_bottom = 15.0
 mouse_filter = 2
 color = Color(0.4, 0.36, 0.4, 1.0)
@@ -821,7 +830,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/K"]
-shape = SubResource("Rect_27")
+shape = SubResource("Rect_26")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/K"]
 offset_left = -140.0
@@ -837,7 +846,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S6Floor"]
-shape = SubResource("Rect_27")
+shape = SubResource("Rect_26")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/S6Floor"]
 offset_left = -140.0
@@ -853,7 +862,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S6LeftWall"]
-shape = SubResource("Rect_28")
+shape = SubResource("Rect_27")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/S6LeftWall"]
 offset_left = -30.0
@@ -885,7 +894,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/L1"]
-shape = SubResource("Rect_27")
+shape = SubResource("Rect_26")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/L1"]
 offset_left = -140.0
@@ -896,17 +905,17 @@ mouse_filter = 2
 color = Color(0.34, 0.32, 0.38, 1.0)
 
 [node name="Pg" type="StaticBody2D" parent="Platforms"]
-position = Vector2(560.0, -6525.0)
+position = Vector2(710.0, -6525.0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Pg"]
-shape = SubResource("Rect_29")
+shape = SubResource("Rect_28")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/Pg"]
-offset_left = -100.0
+offset_left = -110.0
 offset_top = -15.0
-offset_right = 100.0
+offset_right = 110.0
 offset_bottom = 15.0
 mouse_filter = 2
 color = Color(0.4, 0.36, 0.4, 1.0)
@@ -917,7 +926,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight3Floor"]
-shape = SubResource("Rect_30")
+shape = SubResource("Rect_29")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/Fight3Floor"]
 offset_left = -1050.0
@@ -933,7 +942,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/Fight3Ceiling"]
-shape = SubResource("Rect_30")
+shape = SubResource("Rect_29")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/Fight3Ceiling"]
 offset_left = -1050.0
@@ -949,7 +958,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/ExitLedge3"]
-shape = SubResource("Rect_31")
+shape = SubResource("Rect_30")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/ExitLedge3"]
 offset_left = -300.0
@@ -965,7 +974,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/TopLedge"]
-shape = SubResource("Rect_32")
+shape = SubResource("Rect_31")
 
 [node name="ColorRect" type="ColorRect" parent="Platforms/TopLedge"]
 offset_left = -280.0
@@ -974,22 +983,6 @@ offset_right = 280.0
 offset_bottom = 40.0
 mouse_filter = 2
 color = Color(0.34, 0.32, 0.38, 1.0)
-
-[node name="S4RightWallTop" type="StaticBody2D" parent="Platforms"]
-position = Vector2(1670.0, -3680.0)
-collision_layer = 1
-collision_mask = 0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Platforms/S4RightWallTop"]
-shape = SubResource("Rect_33")
-
-[node name="ColorRect" type="ColorRect" parent="Platforms/S4RightWallTop"]
-offset_left = -30.0
-offset_top = -50.0
-offset_right = 30.0
-offset_bottom = 50.0
-mouse_filter = 2
-color = Color(0.24, 0.22, 0.28, 1.0)
 
 [node name="MovingPlatforms" type="Node2D" parent="."]
 
@@ -1054,7 +1047,7 @@ shake_time = 0.55
 [node name="Traps" type="Node2D" parent="."]
 
 [node name="Spike1" type="Area2D" parent="Traps"]
-position = Vector2(1790, -3040)
+position = Vector2(1770, -3040)
 script = ExtResource("18_spike")
 cycle_time = 1.8
 active_time = 0.5
@@ -1070,7 +1063,7 @@ telegraph_time = 0.4
 phase_offset = 0.6
 
 [node name="Spike3" type="Area2D" parent="Traps"]
-position = Vector2(2010, -3040)
+position = Vector2(2030, -3040)
 script = ExtResource("18_spike")
 cycle_time = 1.8
 active_time = 0.5
@@ -1078,7 +1071,7 @@ telegraph_time = 0.4
 phase_offset = 1.2
 
 [node name="Spike4" type="Area2D" parent="Traps"]
-position = Vector2(880, -5420)
+position = Vector2(900, -5420)
 script = ExtResource("18_spike")
 cycle_time = 1.8
 active_time = 0.5
@@ -1086,7 +1079,7 @@ telegraph_time = 0.4
 phase_offset = 0.0
 
 [node name="Spike5" type="Area2D" parent="Traps"]
-position = Vector2(980, -5420)
+position = Vector2(1000, -5420)
 script = ExtResource("18_spike")
 cycle_time = 1.8
 active_time = 0.5
@@ -1177,6 +1170,56 @@ respawn_on_rest = false
 position = Vector2(2500, -1700)
 respawn_on_rest = false
 
+[node name="Ledges" type="Node2D" parent="Fights/Fight1"]
+
+[node name="Fight1Ledge1" type="StaticBody2D" parent="Fights/Fight1/Ledges"]
+position = Vector2(2020.0, -1459.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/Ledges/Fight1Ledge1"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight1/Ledges/Fight1Ledge1"]
+offset_left = -110.0
+offset_top = -11.0
+offset_right = 110.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight1Ledge2" type="StaticBody2D" parent="Fights/Fight1/Ledges"]
+position = Vector2(2480.0, -1429.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/Ledges/Fight1Ledge2"]
+shape = SubResource("Rect_33")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight1/Ledges/Fight1Ledge2"]
+offset_left = -140.0
+offset_top = -11.0
+offset_right = 140.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight1Ledge3" type="StaticBody2D" parent="Fights/Fight1/Ledges"]
+position = Vector2(2800.0, -1539.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/Ledges/Fight1Ledge3"]
+shape = SubResource("Rect_34")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight1/Ledges/Fight1Ledge3"]
+offset_left = -120.0
+offset_top = -11.0
+offset_right = 120.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
 [node name="Trigger" type="Area2D" parent="Fights/Fight1"]
 position = Vector2(2420.0, -1590.0)
 collision_layer = 0
@@ -1184,7 +1227,7 @@ collision_mask = 2
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/Trigger"]
-shape = SubResource("Rect_34")
+shape = SubResource("Rect_35")
 
 [node name="GateLeft" type="StaticBody2D" parent="Fights/Fight1"]
 position = Vector2(1860.0, -1590.0)
@@ -1192,7 +1235,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/GateLeft"]
-shape = SubResource("Rect_35")
+shape = SubResource("Rect_36")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight1/GateLeft"]
@@ -1210,7 +1253,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight1/GateRight"]
-shape = SubResource("Rect_35")
+shape = SubResource("Rect_36")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight1/GateRight"]
@@ -1247,6 +1290,56 @@ respawn_on_rest = false
 position = Vector2(2850, -5100)
 respawn_on_rest = false
 
+[node name="Ledges" type="Node2D" parent="Fights/Fight2"]
+
+[node name="Fight2Ledge1" type="StaticBody2D" parent="Fights/Fight2/Ledges"]
+position = Vector2(1445.0, -4859.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/Ledges/Fight2Ledge1"]
+shape = SubResource("Rect_37")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight2/Ledges/Fight2Ledge1"]
+offset_left = -115.0
+offset_top = -11.0
+offset_right = 115.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight2Ledge2" type="StaticBody2D" parent="Fights/Fight2/Ledges"]
+position = Vector2(2750.0, -4839.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/Ledges/Fight2Ledge2"]
+shape = SubResource("Rect_38")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight2/Ledges/Fight2Ledge2"]
+offset_left = -130.0
+offset_top = -11.0
+offset_right = 130.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight2Ledge3" type="StaticBody2D" parent="Fights/Fight2/Ledges"]
+position = Vector2(3030.0, -4969.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/Ledges/Fight2Ledge3"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight2/Ledges/Fight2Ledge3"]
+offset_left = -110.0
+offset_top = -11.0
+offset_right = 110.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
 [node name="Trigger" type="Area2D" parent="Fights/Fight2"]
 position = Vector2(2250.0, -4930.0)
 collision_layer = 0
@@ -1254,7 +1347,7 @@ collision_mask = 2
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/Trigger"]
-shape = SubResource("Rect_36")
+shape = SubResource("Rect_39")
 
 [node name="GateLeft" type="StaticBody2D" parent="Fights/Fight2"]
 position = Vector2(1270.0, -4930.0)
@@ -1262,7 +1355,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/GateLeft"]
-shape = SubResource("Rect_37")
+shape = SubResource("Rect_40")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight2/GateLeft"]
@@ -1280,7 +1373,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight2/GateRight"]
-shape = SubResource("Rect_37")
+shape = SubResource("Rect_40")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight2/GateRight"]
@@ -1317,6 +1410,56 @@ respawn_on_rest = false
 position = Vector2(2400, -6980)
 respawn_on_rest = false
 
+[node name="Ledges" type="Node2D" parent="Fights/Fight3"]
+
+[node name="Fight3Ledge1" type="StaticBody2D" parent="Fights/Fight3/Ledges"]
+position = Vector2(870.0, -6789.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/Ledges/Fight3Ledge1"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight3/Ledges/Fight3Ledge1"]
+offset_left = -110.0
+offset_top = -11.0
+offset_right = 110.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight3Ledge2" type="StaticBody2D" parent="Fights/Fight3/Ledges"]
+position = Vector2(2350.0, -6799.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/Ledges/Fight3Ledge2"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight3/Ledges/Fight3Ledge2"]
+offset_left = -110.0
+offset_top = -11.0
+offset_right = 110.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
+[node name="Fight3Ledge3" type="StaticBody2D" parent="Fights/Fight3/Ledges"]
+position = Vector2(2610.0, -6939.0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/Ledges/Fight3Ledge3"]
+shape = SubResource("Rect_32")
+
+[node name="ColorRect" type="ColorRect" parent="Fights/Fight3/Ledges/Fight3Ledge3"]
+offset_left = -110.0
+offset_top = -11.0
+offset_right = 110.0
+offset_bottom = 11.0
+mouse_filter = 2
+color = Color(0.4, 0.36, 0.4, 1.0)
+
 [node name="Trigger" type="Area2D" parent="Fights/Fight3"]
 position = Vector2(1750.0, -6920.0)
 collision_layer = 0
@@ -1324,7 +1467,7 @@ collision_mask = 2
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/Trigger"]
-shape = SubResource("Rect_38")
+shape = SubResource("Rect_41")
 
 [node name="GateLeft" type="StaticBody2D" parent="Fights/Fight3"]
 position = Vector2(720.0, -6920.0)
@@ -1332,7 +1475,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/GateLeft"]
-shape = SubResource("Rect_39")
+shape = SubResource("Rect_42")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight3/GateLeft"]
@@ -1350,7 +1493,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Fights/Fight3/GateRight"]
-shape = SubResource("Rect_39")
+shape = SubResource("Rect_42")
 disabled = true
 
 [node name="ColorRect" type="ColorRect" parent="Fights/Fight3/GateRight"]

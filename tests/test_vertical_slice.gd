@@ -254,7 +254,7 @@ func _run() -> void:
 	_check(is_equal_approx(p.roll_cooldown, 0.60) and is_equal_approx(p.dash_cooldown, 0.75), "roll 0.60s and dash 0.75s cooldowns exported")
 	_check(p.light_cooldown_combo == [0.25, 0.25, 0.40], "light combo cooldowns [0.25,0.25,0.40]")
 	_check(p.light_lunge_combo == [0.0, 0.0, 0.0] and is_zero_approx(p.heavy_lunge), "all light and heavy attack lunges are zero")
-	_check(p.light_reach_combo == [64.0, 68.0, 77.0] and is_equal_approx(p.heavy_reach, 70.0), "horizontal light/heavy reach reduced ~20% (new light 64/68/77, heavy 70)")
+	_check(p.light_reach_combo == [69.12, 73.44, 83.16] and is_equal_approx(p.heavy_reach, 75.6), "horizontal light/heavy reach +8% (light 69.12/73.44/83.16, heavy 75.6)")
 	_check(p.visual.get_node_or_null("DashRim") == null and not p.visual.has_method("set_dash_cooldown_ratio") and not p.visual.has_method("play_dash_ready_pulse"), "dash cooldown indicator removed completely")
 	_check(p.attack_pivot.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.attack_hitbox.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.attack_visual.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and p.down_visual.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "attack visual nodes have physics interpolation off")
 
@@ -506,12 +506,103 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_check(p.is_wall_sliding() and p.velocity.y <= p.wall_slide_max_speed + 1.0, "wall slide clamps fall speed")
 	Input.action_press("jump")
-	for i in 3:
+	var hop_vel := Vector2.ZERO
+	for i in 4:
 		await get_tree().physics_frame
+		if p.velocity.y < -100.0:
+			hop_vel = p.velocity
+			break
+	_check(hop_vel.x < -200.0 and hop_vel.x > -320.0 and hop_vel.y < -900.0 and p._facing < 0.0, "toward-wall wall jump is a short hop off the wall (got %s)" % str(hop_vel))
 	Input.action_release("jump")
 	Input.action_release("move_right")
-	_check(p.velocity.x < -200.0 and p.velocity.y < -300.0 and p._facing < 0.0, "wall jump uses wall side, not stale input (got %s)" % str(p.velocity))
+	await get_tree().physics_frame
+
+	# No input (and away input) keeps the long leap.
+	Input.action_release("move_left")
+	p._wall_jump_lock_timer = 0.0
+	p._reset_wall_state()
+	p.global_position = Vector2(494, -220)
+	p.velocity = Vector2(0.0, 400.0)
+	Input.action_press("move_right")
+	for i in 6:
+		await get_tree().physics_frame
+	Input.action_release("move_right")
+	Input.action_press("jump")
+	var leap_vel := Vector2.ZERO
+	for i in 4:
+		await get_tree().physics_frame
+		if p.velocity.y < -100.0:
+			leap_vel = p.velocity
+			break
+	_check(leap_vel.x < -500.0 and leap_vel.y < -800.0 and p._facing < 0.0, "no-input wall jump is the long leap (got %s)" % str(leap_vel))
+	Input.action_release("jump")
+	await get_tree().physics_frame
+
+	p._wall_jump_lock_timer = 0.0
+	p._reset_wall_state()
+	p.global_position = Vector2(494, -220)
+	p.velocity = Vector2(0.0, 400.0)
+	Input.action_press("move_right")
+	for i in 6:
+		await get_tree().physics_frame
+	Input.action_release("move_right")
+	Input.action_press("move_left")
+	Input.action_press("jump")
+	var away_vel := Vector2.ZERO
+	for i in 4:
+		await get_tree().physics_frame
+		if p.velocity.y < -100.0:
+			away_vel = p.velocity
+			break
+	_check(away_vel.x < -500.0 and away_vel.y < -800.0 and p._facing < 0.0, "away-from-wall wall jump is the long leap (got %s pos=%s busy=%s floor=%s dead=%s hp=%d stun=%.2f vel=%s)" % [str(away_vel), str(p.global_position), str(SceneTransition.is_busy()), str(p.is_on_floor()), str(p._is_dead), p.hp, p._hurt_stun_timer, str(p.velocity)])
+	Input.action_release("jump")
+	Input.action_release("move_left")
 	wj_wall.queue_free()
+	await get_tree().physics_frame
+
+	# Toward-wall short hops can climb a 180 px two-wall shaft (the monk climb shaft width).
+	var shaft_left := StaticBody2D.new()
+	shaft_left.collision_layer = 1
+	var shaft_lshape := CollisionShape2D.new()
+	var shaft_lrect := RectangleShape2D.new()
+	shaft_lrect.size = Vector2(40, 900)
+	shaft_lshape.shape = shaft_lrect
+	shaft_left.add_child(shaft_lshape)
+	shaft_left.position = Vector2(-110, -450)
+	add_child(shaft_left)
+	var shaft_right := StaticBody2D.new()
+	shaft_right.collision_layer = 1
+	var shaft_rshape := CollisionShape2D.new()
+	var shaft_rrect := RectangleShape2D.new()
+	shaft_rrect.size = Vector2(40, 900)
+	shaft_rshape.shape = shaft_rrect
+	shaft_right.add_child(shaft_rshape)
+	shaft_right.position = Vector2(110, -450)
+	add_child(shaft_right)
+	await get_tree().physics_frame
+	p.global_position = Vector2(64, -140)
+	p.velocity = Vector2.ZERO
+	p._reset_wall_state()
+	Input.action_press("move_right")
+	var climb_start_y := p.global_position.y
+	var jump_down := false
+	var climb_ok := false
+	for i in 300:
+		if not jump_down and not p.is_on_floor() and p._wall_coyote_timer > 0.0 and p.velocity.y > -120.0:
+			Input.action_press("jump")
+			jump_down = true
+		elif jump_down and p._jump_buffer_timer <= 0.0 and p.velocity.y < -200.0:
+			Input.action_release("jump")
+			jump_down = false
+		await get_tree().physics_frame
+		if p.global_position.y <= climb_start_y - 520.0:
+			climb_ok = true
+			break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	_check(climb_ok, "toward-wall short hops climb a 180 px two-wall shaft (y %.0f -> %.0f)" % [climb_start_y, p.global_position.y])
+	shaft_left.queue_free()
+	shaft_right.queue_free()
 	p.has_wall_jump = false
 	p._reset_wall_state()
 	await get_tree().physics_frame
@@ -871,6 +962,11 @@ func _run() -> void:
 	boss._respawn()
 	await get_tree().physics_frame
 	_check(not boss.is_dead() and boss.hp == 60 and boss._state == BossPrototype.State.DORMANT and not boss._surged, "retry reset restores boss dormant at 60 HP")
+	var boss_surge_damage := boss.surge_damage
+	# The dormant boss would keep attacking every later test player in this shared scene.
+	boss.queue_free()
+	await get_tree().process_frame
+	await get_tree().physics_frame
 
 	await _run_phase_e_checks(p)
 	await _run_phase_f_checks(p)
@@ -884,7 +980,7 @@ func _run() -> void:
 	p.has_blessing = false
 	GameState.has_blessing = false
 	p._set_hp(p.max_hp)
-	var surge_hit: bool = p.take_damage(boss.surge_damage, Vector2(-300.0, -120.0), true)
+	var surge_hit: bool = p.take_damage(boss_surge_damage, Vector2(-300.0, -120.0), true)
 	_check(surge_hit and p.hp == 1 and p.is_alive(), "unblessed dark-power surge leaves 1 HP and never kills")
 	_check(not p.has_blessing and not SceneTransition.is_busy(), "unblessed surge neither grants Blessing nor requests a respawn")
 
@@ -1256,6 +1352,23 @@ func _run_phase_f_checks(p: Player) -> void:
 		if trap_a != null and trap_b != null:
 			_check(int(trap_a.get("mode")) == 1 and trap_a.get("respawn_marker") is Marker2D and (trap_a as Node2D).position.y <= 144.0, "void trap teleports to a respawn marker inside visible pit")
 			_check(int(trap_b.get("mode")) == 1 and trap_b.get("respawn_marker") is Marker2D and (trap_b as Node2D).position.y <= 144.0, "second void trap teleports to a respawn marker inside visible pit")
+			var spikes_poly := pit_vis.get_node_or_null("PitSpikes") as Polygon2D
+			if spikes_poly != null:
+				var spike_rect := _polygon_global_rect(spikes_poly)
+				var ra := _shape_global_rect(trap_a.get_node("CollisionShape2D") as CollisionShape2D)
+				var rb := _shape_global_rect(trap_b.get_node("CollisionShape2D") as CollisionShape2D)
+				var covered := Rect2(Vector2(minf(ra.position.x, rb.position.x), minf(ra.position.y, rb.position.y)), Vector2.ZERO)
+				covered = covered.expand(ra.end)
+				covered = covered.expand(rb.position)
+				covered = covered.expand(rb.end)
+				_check(covered.encloses(spike_rect) and ra.end.x >= rb.position.x, "castle interior pit spike hit areas cover the full drawn spikes (%s vs %s)" % [str(covered), str(spike_rect)])
+		var trap_scene := _load_unadded("res://scenes/trap_hazard.tscn")
+		if trap_scene != null:
+			var trap_vis := trap_scene.get_node("ColorRect") as ColorRect
+			var trap_rect := Rect2(trap_vis.position, trap_vis.size)
+			var trap_hit := _shape_global_rect(trap_scene.get_node("CollisionShape2D") as CollisionShape2D)
+			_check(trap_rect.encloses(trap_hit) and trap_hit.encloses(trap_rect), "trap hazard hit area matches its visible rect")
+			trap_scene.free()
 		var crate := interior.get_node_or_null("CrateA") as BreakableProp
 		_check(crate != null and crate.pickup_type != "heal" and interior.get_node_or_null("HealCrate") == null, "castle interior has no healing crate")
 		_check(interior.get_node_or_null("PatrolEnemy") != null and interior.get_node_or_null("CinderStalker") != null and interior.get_node_or_null("PallidCantor") != null and interior.get_node_or_null("IronPenitent") != null, "castle interior showcases all four enemy types")
@@ -1329,10 +1442,12 @@ func _run_phase_f_checks(p: Player) -> void:
 	SceneTransition.next_spawn_id = "CastleInterior"
 	var interior_retry: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
 	add_child(interior_retry)
+	await get_tree().process_frame
+	await get_tree().physics_frame
 	var retry_player := interior_retry.get_node("Player") as Player
 	var castle_shrine := interior_retry.get_node_or_null("CastleShrine") as CheckpointShrine
-	_check(castle_shrine != null and retry_player.global_position.distance_to(castle_shrine.global_position + castle_shrine.respawn_offset) < 2.0, "arena retry spawns at the pre-arena shrine")
-	_check(retry_player.hp == retry_player.max_hp, "arena retry starts at full HP")
+	_check(castle_shrine != null and retry_player.global_position.distance_to(castle_shrine.global_position + castle_shrine.respawn_offset) < 2.0, "arena retry spawns at the pre-arena shrine (pos=%s shrine=%s expected=%s)" % [str(retry_player.global_position), str(castle_shrine.global_position if castle_shrine != null else Vector2.ZERO), str(castle_shrine.global_position + castle_shrine.respawn_offset if castle_shrine != null else Vector2.ZERO)])
+	_check(retry_player.hp == retry_player.max_hp, "arena retry starts at full HP (hp=%d max=%d)" % [retry_player.hp, retry_player.max_hp])
 	interior_retry.queue_free()
 	await get_tree().process_frame
 	SceneTransition.next_spawn_id = ""
@@ -1435,16 +1550,38 @@ func _run_phase_h_checks(p: Player) -> void:
 	add_child(death_zone)
 	await get_tree().process_frame
 	_check(death_zone.collision_mask == 2 and death_zone.get_node_or_null("Spikes") is Polygon2D and death_zone.get_node_or_null("Void") is ColorRect, "death zone is a visible player-layer pit hazard")
+	var dz_spikes := death_zone.get_node("Spikes") as Polygon2D
+	var dz_rect := _shape_global_rect(death_zone.get_node("CollisionShape2D") as CollisionShape2D)
+	_check(dz_rect.encloses(_polygon_global_rect(dz_spikes)), "death zone hit area covers its drawn pit spikes")
 	p.global_position = Vector2(-200, -42)
 	p.velocity = Vector2.ZERO
 	p.set_physics_process(false)
 	for i in 5:
 		await get_tree().physics_frame
+	var fall_start_ms := Time.get_ticks_msec()
 	p.set_physics_process(true)
+	var busy_guard := 0
+	while not SceneTransition.is_busy() and busy_guard < 30:
+		await get_tree().physics_frame
+		busy_guard += 1
+	_check(SceneTransition.is_busy(), "death zone fall starts the respawn fade")
+	_check(p._hurt_flash_timer > 0.0 and bool(p.visual.get("_flash")), "fall respawn flashes hurt immediately")
+	var hp_during := p.hp
+	_check(not p.take_damage(1, Vector2.ZERO) and p.hp == hp_during, "fall respawn blocks damage during the fade")
+	Input.action_press("move_right")
+	var input_blocked_ok := true
+	for i in 5:
+		await get_tree().physics_frame
+		if absf(p.velocity.x) > 1.0:
+			input_blocked_ok = false
+	Input.action_release("move_right")
+	_check(input_blocked_ok, "fall respawn blocks player input during the fade")
 	var teleport_guard := 0
-	while SceneTransition.is_busy() and teleport_guard < 400:
+	while SceneTransition.is_busy() and teleport_guard < 3000:
 		await get_tree().process_frame
 		teleport_guard += 1
+	var fall_elapsed_ms := Time.get_ticks_msec() - fall_start_ms
+	_check(fall_elapsed_ms >= 600 and fall_elapsed_ms <= 1500, "fall respawn fade out/move/fade in takes ~0.8 s (%d ms)" % fall_elapsed_ms)
 	_check(p.hp == 3 and not p._is_dead, "death zone costs exactly 1 HP")
 	_check(p.global_position.distance_to(Vector2(-350, -42)) < 2.0, "death zone returns player to the last safe ledge")
 	death_zone.queue_free()
@@ -1580,22 +1717,35 @@ func _run_phase_h_checks(p: Player) -> void:
 	_check(house_player != null and house_player.global_position.distance_to(Vector2(220, -42)) < 2.0, "house spawns the player inside")
 	_check(bool(house_door.get("locked")) and not GameState.has_climbing_gear and not house_player.has_wall_jump, "house starts with door locked, gear missing and wall jump locked")
 	_check(house.get_node("GearIcon").visible and not house.get_node("TextLayer/Panel").visible, "house gear icon shows and letter panel starts hidden")
+	var letter_spot := house.get_node("LetterSpot") as Area2D
+	var door_shape := house_door.get_node("CollisionShape2D") as CollisionShape2D
+	var letter_shape := letter_spot.get_node("CollisionShape2D") as CollisionShape2D
+	var door_half := ((door_shape.shape as RectangleShape2D).size.x * 0.5) if door_shape != null else 32.0
+	var letter_half := ((letter_shape.shape as RectangleShape2D).size.x * 0.5) if letter_shape != null else 80.0
+	_check((house_door.global_position.x - door_half) - (letter_spot.global_position.x + letter_half) >= 48.0, "letter spot is at least one player body width from the door")
 	house_player.global_position = Vector2(1560, -42)
 	house_player.velocity = Vector2.ZERO
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(not SceneTransition.is_busy(), "locked house door does not travel")
-	house_player.global_position = Vector2(1450, -42)
+	house_player.global_position = Vector2(1300, -42)
 	house_player.velocity = Vector2.ZERO
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	var prompt := house.get_node("PromptLayer/PromptLabel") as Label
 	Input.action_press("interact")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	Input.action_release("interact")
 	await get_tree().physics_frame
-	_check(house.get_node("LetterSpot").overlaps_body(house_player) and house.get_node("TextLayer/Panel").visible, "E reads the letter under the door and opens the text panel")
+	_check(letter_spot.overlaps_body(house_player) and house.get_node("TextLayer/Panel").visible, "E reads the letter and opens the text panel")
+	_check(not prompt.visible or prompt.text.is_empty(), "house prompt hides while the letter panel is open")
 	_check(bool(house_door.get("locked")) and bool(house_logic.get("_letter_read")), "letter alone does not open the door")
+	house_player.global_position = Vector2(900, -42)
+	house_player.velocity = Vector2.ZERO
+	for i in 5:
+		await get_tree().physics_frame
+	_check(not house.get_node("TextLayer/Panel").visible and bool(house_door.get("locked")), "panel closes after leaving the letter spot and door stays locked without gear (panel=%s pOpen=%s proc=%s playerMatch=%s locked=%s pos=%s overlap=%s gear=%s)" % [str(house.get_node("TextLayer/Panel").visible), str(house_logic.get("_panel_open")), str(house_logic.is_physics_processing()), str(house_logic.get("_player") == house_player), str(house_door.get("locked")), str(house_player.global_position), str(letter_spot.overlaps_body(house_player)), str(GameState.has_climbing_gear)])
 	house_player.global_position = Vector2(440, -42)
 	house_player.velocity = Vector2.ZERO
 	await get_tree().physics_frame
@@ -1607,8 +1757,49 @@ func _run_phase_h_checks(p: Player) -> void:
 	await get_tree().physics_frame
 	_check(GameState.has_climbing_gear and GameState.has_ability("climbing_gear") and house_player.has_wall_jump, "E takes climbing gear and unlocks wall jump")
 	_check(not bool(house_door.get("locked")) and not house.get_node("DoorSeal").visible and not house.get_node("GearIcon").visible, "letter + gear unlock the house door and hide the gear")
-	_check(not house.get_node("TextLayer/Panel").visible, "letter panel closes after leaving the letter spot")
+	_check(not house.get_node("TextLayer/Panel").visible, "letter panel stays closed after taking gear")
+	var house_toast := house.get_node_or_null("Toast")
+	var toast_label: Label = null
+	if house_toast != null and house_toast.get_child_count() > 0:
+		toast_label = house_toast.get_child(0) as Label
+	_check(house_toast != null and toast_label != null and toast_label.text.contains("front door is unlocked"), "taking gear after closing letter shows the unlock toast")
+	_check(not prompt.visible or prompt.text.is_empty(), "house prompt hides while a toast is showing")
+	_check(house.find_children("Toast", "", false, false).size() == 1, "house shows at most one toast at a time")
+	Toast.show_toast(house, "Second toast")
+	await get_tree().process_frame
+	_check(house.find_children("Toast", "", false, false).size() == 1, "new toast replaces the previous toast instead of stacking")
 	house.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# Gear taken while the letter panel is still open must not unlock the door until the panel closes.
+	GameState.reset_to_new_game()
+	var panel_house: Node = load("res://scenes/world/brother_house.tscn").instantiate()
+	add_child(panel_house)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var panel_house_player := panel_house.get_node("Player") as Player
+	var panel_house_door := panel_house.get_node("Door") as Area2D
+	panel_house_player.global_position = Vector2(1300, -42)
+	panel_house_player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("interact")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("interact")
+	await get_tree().physics_frame
+	_check(panel_house.get_node("TextLayer/Panel").visible, "second house letter panel opens")
+	panel_house.get_node("HouseLogic").call("_take_gear")
+	await get_tree().physics_frame
+	_check(GameState.has_climbing_gear and bool(panel_house_door.get("locked")) and panel_house.get_node("DoorSeal").visible, "gear taken while the letter panel is open leaves the door locked")
+	panel_house_player.global_position = Vector2(900, -42)
+	panel_house_player.velocity = Vector2.ZERO
+	for i in 5:
+		await get_tree().physics_frame
+	_check(not panel_house.get_node("TextLayer/Panel").visible and not bool(panel_house_door.get("locked")) and not panel_house.get_node("DoorSeal").visible, "closing the letter panel unlocks the door once gear is owned (panel=%s locked=%s seal=%s pos=%s overlap=%s)" % [str(panel_house.get_node("TextLayer/Panel").visible), str(panel_house_door.get("locked")), str(panel_house.get_node("DoorSeal").visible), str(panel_house_player.global_position), str((panel_house.get_node("LetterSpot") as Area2D).overlaps_body(panel_house_player))])
+	_check(panel_house.find_children("Toast", "", false, false).size() == 1, "unlocking after panel close keeps a single toast")
+	panel_house.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -1859,6 +2050,23 @@ func _check_attack_then_movement(p: Player, attack_facing: float, hold_action: S
 	p._light_cooldown_timer = 0.0
 	await get_tree().physics_frame
 
+func _shape_global_rect(shape_node: CollisionShape2D) -> Rect2:
+	var rect := shape_node.shape as RectangleShape2D
+	if rect == null:
+		return Rect2()
+	var xf := shape_node.global_transform
+	var a := xf * Vector2(-rect.size.x * 0.5, -rect.size.y * 0.5)
+	var b := xf * Vector2(rect.size.x * 0.5, rect.size.y * 0.5)
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+
+func _polygon_global_rect(poly: Polygon2D) -> Rect2:
+	if poly == null or poly.polygon.is_empty():
+		return Rect2()
+	var out := Rect2(poly.to_global(poly.polygon[0]), Vector2.ZERO)
+	for pt in poly.polygon:
+		out = out.expand(poly.to_global(pt))
+	return out
+
 func _key_codes_for_action(action: String) -> Array:
 	var out: Array = []
 	for ev in InputMap.action_get_events(action):
@@ -1940,15 +2148,15 @@ func _verify_up_attack(p: Player, on_ground: bool, heavy: bool, weapon: bool) ->
 			if not _visual_matches_hitbox(p, p.up_visual):
 				rect_ok = false
 			var hit := p.get_attack_rect_global()
-			var center_ok := absf(hit.get_center().y - (p.global_position.y - 52.0)) <= 1.0 and absf(hit.get_center().x - p.global_position.x) <= 1.0
-			if hit.size.distance_to(Vector2(42, 60)) > 0.5 or not center_ok:
+			var center_ok := absf(hit.get_center().y - (p.global_position.y - 62.4)) <= 1.0 and absf(hit.get_center().x - p.global_position.x) <= 1.0
+			if hit.size.distance_to(Vector2(50.4, 72.0)) > 0.5 or not center_ok:
 				geom_ok = false
 		await get_tree().physics_frame
 		frames += 1
 	Input.action_release("aim_up")
 	_check(pose_ok and frames > 2, "up attack visual is vertical from first frame (%s, %s frames)" % [label, str(frames)])
 	_check(rect_ok and saw_active, "up attack visible swing matches hitbox (%s)" % label)
-	_check(geom_ok, "up attack hitbox is 42x60 above the player (%s)" % label)
+	_check(geom_ok, "up attack hitbox is 50.4x72 above the player (%s)" % label)
 	p._cancel_attack(true)
 	p._light_cooldown_timer = 0.0
 	p._heavy_cooldown_timer = 0.0
@@ -1989,10 +2197,10 @@ func _run_phase_part6_checks(p: Player) -> void:
 
 	# --- Part 6 A2: jump/aim/interact bindings and up attack ---
 	var jump_keys := _key_codes_for_action("jump")
-	_check(jump_keys.size() == 1 and int(jump_keys[0]) == KEY_SPACE, "jump is bound to Space only on keyboard (%s)" % str(jump_keys))
+	_check(jump_keys.size() == 2 and jump_keys.has(KEY_SPACE) and jump_keys.has(KEY_W), "jump is bound to Space and W on keyboard (%s)" % str(jump_keys))
 	var jump_buttons := _joy_buttons_for_action("jump")
 	_check(jump_buttons.has(JOY_BUTTON_A), "jump bound to gamepad A")
-	_check(not jump_keys.has(KEY_W) and not jump_keys.has(KEY_UP), "W/Up no longer jump")
+	_check(not jump_keys.has(KEY_UP), "Up no longer jumps")
 	var aim_keys := _key_codes_for_action("aim_up")
 	_check(aim_keys.has(KEY_W) and aim_keys.has(KEY_UP), "aim_up bound to W and Up")
 	_check(_joy_buttons_for_action("aim_up").has(JOY_BUTTON_DPAD_UP) and _has_stick_up("aim_up"), "aim_up bound to D-pad up and stick up")
@@ -2002,9 +2210,16 @@ func _run_phase_part6_checks(p: Player) -> void:
 		for heavy in [false, true]:
 			for weapon in [false, true]:
 				await _verify_up_attack(p, on_ground, heavy, weapon)
+	# Park the player during the long runtime section so the dormant boss cannot hurt them.
+	p.set_physics_process(false)
+	p.global_position = Vector2(-300, -42)
+	p.velocity = Vector2.ZERO
 
 	# --- Part 6 B: monk_journey vertical climb structure and runtime ---
-	GameState.reset_defaults()
+	# Arrive as a real New Game does: climbing gear from the house + weapon 1 from the road.
+	GameState.reset_to_new_game()
+	GameState.unlock_ability("climbing_gear")
+	GameState.unlock_ability("brother_weapon_1")
 	GameState.set_channel("monk_shortcut", false, false)
 	SceneTransition.next_spawn_id = ""
 	var journey: Node = _load_unadded("res://scenes/world/monk_journey.tscn")
@@ -2016,7 +2231,10 @@ func _run_phase_part6_checks(p: Player) -> void:
 		add_child(journey)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
+		var journey_player := journey.get_node_or_null("Player") as Player
+		_check(journey_player != null and journey_player.has_wall_jump and journey_player.has_weapon and not journey_player.has_dash and not journey_player.has_heavy and not journey_player.has_roll, "monk_journey arrival has climbing gear + weapon 1 only (no dash/roll/heavy yet)")
 		var enemies := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is EnemyBase)
+		_check(enemies.size() == 20, "monk_journey keeps its 20 enemies (%d)" % enemies.size())
 		var gloam_count := enemies.filter(func(n: Node) -> bool: return n is Gloamwing).size()
 		var ground_count := enemies.filter(func(n: Node) -> bool: return not (n is Gloamwing)).size()
 		_check(enemies.size() >= 14, "monk_journey has at least 14 enemies (%d)" % enemies.size())
@@ -2139,6 +2357,79 @@ func _run_phase_part6_checks(p: Player) -> void:
 		_check(fights_ok, "locked fights close gates on entry and open only when all inside enemies die %s" % str(fail_log))
 		_check(reset_ok, "locked fight enemies never respawn without a scene reload")
 		_check(skip_proof, "locked fight triggers span the full interior between gates")
+		# Every locked fight has internal ledges at different heights; Gloamwings are reachable with jump + up attack.
+		var ledges_ok := true
+		var reach_ok := true
+		var ledge_log: Array = []
+		var jump_height := (journey_player.jump_velocity * journey_player.jump_velocity) / (2.0 * absf(journey_player.gravity)) if journey_player != null else 150.0
+		for f in fights:
+			var fight := f as LockedFight
+			var gl := fight.get_node_or_null(fight.gate_left) as StaticBody2D
+			var gr := fight.get_node_or_null(fight.gate_right) as StaticBody2D
+			var lroot := fight.get_node_or_null("Ledges")
+			if gl == null or gr == null or lroot == null:
+				ledges_ok = false
+				ledge_log.append(str(fight.name) + " missing ledges/gates")
+				continue
+			var gl_rect := _shape_global_rect(gl.get_node("CollisionShape2D") as CollisionShape2D)
+			var floor_y := gl_rect.end.y
+			var ceiling_y := gl_rect.position.y
+			var inner_left := gl.position.x + gl_rect.size.x * 0.5
+			var inner_right := gr.position.x - gl_rect.size.x * 0.5
+			var surfaces: Array = [[inner_left, inner_right, floor_y]]
+			var heights: Array = []
+			for ledge in lroot.get_children():
+				if not (ledge is StaticBody2D):
+					continue
+				var lrect := _shape_global_rect(ledge.get_node("CollisionShape2D") as CollisionShape2D)
+				var ltop := lrect.position.y
+				heights.append(roundi(ltop))
+				if lrect.position.x < inner_left - 1.0 or lrect.end.x > inner_right + 1.0 or ltop <= ceiling_y or lrect.end.y >= floor_y:
+					ledges_ok = false
+					ledge_log.append("%s ledge out of bounds %s" % [str(fight.name), str(lrect)])
+				surfaces.append([lrect.position.x, lrect.end.x, ltop])
+			var distinct_heights := {}
+			for h in heights:
+				distinct_heights[h] = true
+			if distinct_heights.size() < 2 or surfaces.size() < 3:
+				ledges_ok = false
+				ledge_log.append("%s needs ledges at 2+ heights (%s)" % [str(fight.name), str(heights)])
+			# Each ledge must be reachable from the floor or another ledge with a normal jump.
+			for i in range(1, surfaces.size()):
+				var s: Array = surfaces[i]
+				var supported := false
+				for j in surfaces.size():
+					if i == j:
+						continue
+					var sup: Array = surfaces[j]
+					var rise: float = float(sup[2]) - float(s[2])
+					if rise <= 0.0 or rise > jump_height * 0.95:
+						continue
+					var gap_x: float = maxf(0.0, maxf(float(sup[0]) - float(s[1]), float(s[0]) - float(sup[1])))
+					if gap_x <= 240.0:
+						supported = true
+						break
+				if not supported:
+					reach_ok = false
+					ledge_log.append("%s ledge unreachable %s" % [str(fight.name), str(s)])
+			# Gloamwing reachable from a fight surface by jumping and up-attacking.
+			for e in fight.find_children("*", "", true, false):
+				if not (e is Gloamwing):
+					continue
+				var gw_node := e as Gloamwing
+				var gw_ok := false
+				for s in surfaces:
+					var surf_top: float = float(s[2])
+					var in_x := gw_node.global_position.x >= float(s[0]) - 60.0 and gw_node.global_position.x <= float(s[1]) + 60.0
+					var up_top := surf_top - 140.4 - jump_height
+					if in_x and up_top <= gw_node.global_position.y + 18.0:
+						gw_ok = true
+						break
+				if not gw_ok:
+					reach_ok = false
+					ledge_log.append("%s gloamwing unreachable at %s" % [str(fight.name), str(gw_node.global_position)])
+		_check(ledges_ok, "every locked fight has internal ledges at 2+ heights inside its gates %s" % str(ledge_log))
+		_check(reach_ok, "every locked fight ledge is jump-reachable and its Gloamwing is reachable with jump + up attack %s" % str(ledge_log))
 		# Shortcut gate opens on the lever channel.
 		if sgate != null and lever != null:
 			var closed_pos: Vector2 = sgate.position

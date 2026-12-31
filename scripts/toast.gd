@@ -7,6 +7,10 @@ extends RefCounted
 static func show_toast(parent: Node, text: String, duration := 1.4) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
+	var old := parent.get_node_or_null("Toast")
+	if old != null:
+		parent.remove_child(old)
+		old.queue_free()
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	layer.name = "Toast"

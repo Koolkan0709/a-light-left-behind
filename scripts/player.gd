@@ -48,6 +48,8 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 @export var wall_slide_max_speed := 180.0
 @export var wall_jump_velocity := Vector2(620.0, -980.0)
 @export var wall_jump_lock_time := 0.14
+@export var wall_jump_hop_velocity := Vector2(250.0, -1060.0)
+@export var wall_jump_hop_lock_time := 0.06
 @export var wall_coyote_time := 0.12
 @export var wall_slide_dust_interval := 0.18
 
@@ -59,7 +61,7 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 @export_group("Light Attack Combo")
 @export var light_damage_combo: Array[int] = [1, 1, 2]
 @export var light_knockback_combo: Array[float] = [450.0, 520.0, 760.0]
-@export var light_reach_combo: Array[float] = [64.0, 68.0, 77.0]
+@export var light_reach_combo: Array[float] = [69.12, 73.44, 83.16]
 @export var light_windup_combo: Array[float] = [0.0, 0.03, 0.05]
 @export var light_active_combo: Array[float] = [0.09, 0.09, 0.12]
 @export var light_cooldown_combo: Array[float] = [0.25, 0.25, 0.40]
@@ -75,7 +77,7 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 @export var heavy_active := 0.15
 @export var heavy_cooldown := 0.60
 @export var heavy_lunge := 0.0
-@export var heavy_reach := 70.0
+@export var heavy_reach := 75.6
 @export var heavy_hitstop := 0.07
 @export var heavy_shake := 0.24
 
@@ -367,10 +369,14 @@ func _physics_process(delta: float) -> void:
 			_on_jumped()
 	elif _jump_buffer_timer > 0.0 and has_wall_jump and not is_on_floor() and _wall_coyote_timer > 0.0 and not _is_low_hitbox:
 		var push_dir := -_last_wall_dir
+		# Holding toward the wall gives a short hop so the same wall can be climbed;
+		# holding away (or no input) keeps the long leap.
+		var toward_wall := direction * _last_wall_dir > 0.1
+		var jump_vel := wall_jump_hop_velocity if toward_wall else wall_jump_velocity
 		_cancel_attack(true)
-		velocity = Vector2(push_dir * wall_jump_velocity.x, wall_jump_velocity.y)
+		velocity = Vector2(push_dir * jump_vel.x, jump_vel.y)
 		_facing = push_dir
-		_wall_jump_lock_timer = wall_jump_lock_time
+		_wall_jump_lock_timer = wall_jump_hop_lock_time if toward_wall else wall_jump_lock_time
 		_wall_coyote_timer = 0.0
 		_coyote_timer = 0.0
 		_jump_buffer_timer = 0.0
@@ -440,7 +446,7 @@ func _try_start_light() -> bool:
 	if Input.is_action_pressed("aim_up"):
 		_combo_index = -1
 		_combo_window_timer = 0.0
-		_start_attack(AttackKind.LIGHT, AttackDir.UP, air_attack_damage, air_attack_knockback, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 54.0, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.0, -1)
+		_start_attack(AttackKind.LIGHT, AttackDir.UP, air_attack_damage, air_attack_knockback, 0.0, _cf(light_active_combo, 0), _cf(light_cooldown_combo, 0), 64.8, _cf(light_hitstop_combo, 0), _cf(light_shake_combo, 0), Color(1.0, 0.9, 0.25), 0.0, 0.0, -1)
 		return true
 	if not is_on_floor():
 		_combo_index = -1
@@ -519,8 +525,9 @@ func _apply_attack_geometry() -> void:
 			rect.size = Vector2(42, 60)
 			attack_shape.position = Vector2(0.0, 52.0)
 		elif _attack_dir == AttackDir.UP:
-			rect.size = Vector2(42, 60)
-			attack_shape.position = Vector2(0.0, -52.0)
+			# +20% reach up: scale hitbox (and matching UpVisual in player.tscn) about origin.
+			rect.size = Vector2(50.4, 72)
+			attack_shape.position = Vector2(0.0, -62.4)
 		else:
 			attack_shape.position = Vector2(_attack_reach, 0.0)
 
@@ -749,6 +756,8 @@ func apply_death_zone_fall() -> void:
 		_die()
 		return
 	_hurt_invuln_timer = 0.0
+	_hurt_flash_timer = maxf(hurt_flash_duration, 0.18)
+	visual.set_flash(true)
 	_update_visual_state()
 	if _has_safe_position:
 		SceneTransition.teleport_player(self, _last_safe_position)

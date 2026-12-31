@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/death_zone.gd" id="1_zone"]
 
 [sub_resource type="RectangleShape2D" id="Rect_zone"]
-size = Vector2(192, 200)
+size = Vector2(192, 222)
 
 [node name="DeathZone" type="Area2D"]
 collision_layer = 0
@@ -12,7 +12,7 @@ monitorable = false
 script = ExtResource("1_zone")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, 100)
+position = Vector2(0, 89)
 shape = SubResource("Rect_zone")
 
 [node name="Void" type="ColorRect" parent="."]
