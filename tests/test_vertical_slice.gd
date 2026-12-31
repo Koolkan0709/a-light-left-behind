@@ -670,10 +670,14 @@ func _run() -> void:
 	_check(stalker._state == CinderStalker.State.POUNCE and stalker.velocity.y < 0.0, "stalker pounce leaps at player")
 	stalker.velocity.x = 0.0
 	var stalker_hp := stalker.hp
+	var stalker_stagger: float = stalker.stagger_time
 	stalker.take_damage(1, 200.0, false)
-	_check(stalker.hp == stalker_hp - 1 and stalker._state == CinderStalker.State.POUNCE and is_zero_approx(stalker.velocity.x), "light hit neither staggers nor knocks back stalker")
+	_check(stalker.hp == stalker_hp - 1 and stalker._state == CinderStalker.State.STAGGER, "light hit gives stalker a short stagger")
+	_check(is_equal_approx(stalker._state_timer, stalker_stagger * 0.6), "stalker light stagger is ~60%% of normal stagger time (%.3f)" % stalker._state_timer)
+	_check(is_zero_approx(stalker.velocity.x), "light hit does not knock back stalker")
 	stalker.take_damage(1, 200.0, true)
 	_check(stalker._state == CinderStalker.State.STAGGER and stalker.hp == stalker_hp - 2, "heavy hit staggers stalker")
+	_check(is_equal_approx(stalker._state_timer, stalker_stagger * 1.7), "heavy stagger time is unchanged (%.3f)" % stalker._state_timer)
 	_check(is_equal_approx(stalker.velocity.x, 200.0 * stalker.knockback_multiplier * 1.25), "heavy hit knockback multiplier applies")
 	stalker.take_damage(99, 0.0)
 	_check(stalker.is_dead() and not stalker._visual.visible, "stalker dies and hides")
@@ -1004,14 +1008,17 @@ func _run_phase_e_checks(p: Player) -> void:
 	GameState.brother_weapon_1 = true
 	GameState.brother_weapon_2 = true
 	GameState.set_channel("gate_e", true, true)
+	GameState.mark_fight_cleared("test::fight")
 	GameState.max_hp = 8
 	GameState.audio_master = 42.0
 	GameState.screen_shake = 35.0
 	_check(SaveManager.save_game(), "SaveManager writes a save file")
 	_check(SaveManager.has_save(), "SaveManager reports the save file")
 	GameState.reset_defaults()
+	_check(not GameState.is_fight_cleared("test::fight"), "reset clears remembered locked fights")
 	GameState.audio_master = 100.0
 	_check(SaveManager.load_game(), "SaveManager loads a valid save")
+	_check(GameState.is_fight_cleared("test::fight"), "save round-trip restores cleared fights")
 	_check(GameState.has_blessing and GameState.brother_weapon_1 and GameState.brother_weapon_2, "save round-trip restores abilities")
 	_check(not GameState.has_climbing_gear, "save round-trip restores climbing gear state")
 	var legacy_save: Dictionary = GameState.to_dict()
@@ -2438,9 +2445,97 @@ func _run_phase_part6_checks(p: Player) -> void:
 				await get_tree().physics_frame
 			_check(sgate.position.distance_to(closed_pos) > 100.0, "shortcut gate opens when its lever channel activates")
 			GameState.set_channel(String(lever.get("channel")), false, false)
+		# Path clarity: solid outer boundaries and small lantern markers.
+		var boundaries := journey.get_node_or_null("Boundaries")
+		var boundary_ok := boundaries != null
+		if boundaries != null:
+			for bname in ["LeftWall", "RightWall", "Ceiling", "Floor"]:
+				var b := boundaries.get_node_or_null(bname) as StaticBody2D
+				if b == null or b.collision_layer != 1 or b.get_node_or_null("CollisionShape2D") == null:
+					boundary_ok = false
+		_check(boundary_ok, "monk_journey has solid boundary walls, ceiling and floor")
+		var lanterns_root := journey.get_node_or_null("Lanterns")
+		_check(lanterns_root != null and lanterns_root.get_child_count() >= 4, "monk_journey has lantern direction markers")
+		# Hidden checkpoints: about every 3 sections, safe spots off fights/pits/moving platforms.
+		var hidden := journey.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is HiddenCheckpoint)
+		_check(hidden.size() == 3, "monk_journey has 3 hidden checkpoints (%d)" % hidden.size())
+		var hidden_safe := true
+		var hidden_log: Array = []
+		for h in hidden:
+			var hc := h as HiddenCheckpoint
+			for f in fights:
+				if (f as Node).is_ancestor_of(hc):
+					hidden_safe = false
+					hidden_log.append(str(hc.name) + " inside fight")
+				var trig := (f as LockedFight).get_node_or_null((f as LockedFight).trigger) as Area2D
+				if trig != null:
+					var hrect := _shape_global_rect(hc.get_node("CollisionShape2D") as CollisionShape2D)
+					var trect := _shape_global_rect(trig.get_node("CollisionShape2D") as CollisionShape2D)
+					if hrect.intersects(trect):
+						hidden_safe = false
+						hidden_log.append(str(hc.name) + " inside fight trigger")
+			var space := hc.get_world_2d().direct_space_state
+			var from := hc.global_position + hc.respawn_offset + Vector2(0.0, 20.0)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 120.0), 1))
+			var collider: Object = hit.get("collider") if not hit.is_empty() else null
+			if not (collider is StaticBody2D) or not hit.get("normal", Vector2.ZERO).is_equal_approx(Vector2.UP):
+				hidden_safe = false
+				hidden_log.append(str(hc.name) + " no solid floor " + str(collider))
+		_check(hidden_safe, "hidden checkpoints stand on solid floor, never inside a locked fight %s" % str(hidden_log))
+		# Cleared locked fights are remembered across a scene reload.
+		_check(GameState.is_fight_cleared("res://scenes/world/monk_journey.tscn::Fights/Fight1") and GameState.is_fight_cleared("res://scenes/world/monk_journey.tscn::Fights/Fight2") and GameState.is_fight_cleared("res://scenes/world/monk_journey.tscn::Fights/Fight3"), "cleared locked fights are remembered")
+		# Touching a hidden checkpoint saves silently, heals nothing and sets respawn.
+		var original_hidden_save: String = SaveManager.save_path
+		SaveManager.save_path = "user://test_hidden_checkpoint_save.json"
+		SaveManager.delete_save()
+		if hidden.size() > 0 and journey_player != null:
+			var hc0 := hidden[0] as HiddenCheckpoint
+			journey_player._set_hp(2)
+			GameState.checkpoint_id = ""
+			GameState.checkpoint_scene = ""
+			SceneTransition.entry_spawn_id = ""
+			journey_player.global_position = hc0.global_position + hc0.respawn_offset
+			journey_player.velocity = Vector2.ZERO
+			for i in 4:
+				await get_tree().physics_frame
+			_check(GameState.checkpoint_id == hc0.checkpoint_id and SceneTransition.entry_spawn_id == hc0.checkpoint_id, "hidden checkpoint saves its id as respawn point")
+			_check(GameState.checkpoint_position.distance_to(hc0.global_position + hc0.respawn_offset) < 1.0, "hidden checkpoint saves its safe respawn position")
+			_check(SaveManager.has_save(), "hidden checkpoint writes the save")
+			_check(journey_player.hp == 2, "hidden checkpoint does not heal on touch")
+			_check(get_node_or_null("Toast") == null, "hidden checkpoint shows no message")
+			_check(hc0.find_children("*", "ColorRect", true, false).is_empty(), "hidden checkpoint has no visible marker")
+		SaveManager.delete_save()
+		SaveManager.save_path = original_hidden_save
+		GameState.checkpoint_id = ""
+		GameState.checkpoint_scene = ""
 		journey.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame
+		SceneTransition.next_spawn_id = ""
+		var reloaded: Node = _load_unadded("res://scenes/world/monk_journey.tscn")
+		if reloaded != null:
+			add_child(reloaded)
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			var reload_ok := true
+			for f in reloaded.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is LockedFight):
+				var rf := f as LockedFight
+				var rgl := rf.get_node_or_null(rf.gate_left) as StaticBody2D
+				var rgr := rf.get_node_or_null(rf.gate_right) as StaticBody2D
+				if not rf.is_cleared():
+					reload_ok = false
+				if rgl != null and not (rgl.get_node("CollisionShape2D") as CollisionShape2D).disabled:
+					reload_ok = false
+				if rgr != null and not (rgr.get_node("CollisionShape2D") as CollisionShape2D).disabled:
+					reload_ok = false
+				for e in rf.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is EnemyBase):
+					if not (e as EnemyBase).is_dead():
+						reload_ok = false
+			_check(reload_ok, "cleared fights stay cleared and open after scene reload")
+			reloaded.queue_free()
+			await get_tree().process_frame
+			await get_tree().process_frame
+		SceneTransition.entry_spawn_id = ""
 	GameState.reset_defaults()
 
 func _count_particles(node: Node) -> int:

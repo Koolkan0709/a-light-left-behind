@@ -61,8 +61,8 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	var applied := super.take_damage(amount, knockback_x, is_heavy)
-	if applied and not _dead and is_heavy:
-		_enter_stagger(true)
+	if applied and not _dead:
+		_enter_stagger(is_heavy)
 	return applied
 
 func _die() -> void:
@@ -176,7 +176,8 @@ func _tick_recover(delta: float) -> void:
 
 func _enter_stagger(is_heavy := false) -> void:
 	_state = State.STAGGER
-	_state_timer = stagger_time * (1.7 if is_heavy else 1.0)
+	# Heavy keeps its 1.7x stagger; light gives a short 60% stagger and no knockback.
+	_state_timer = stagger_time * (1.7 if is_heavy else 0.6)
 	_reset_pose()
 
 func _tick_stagger(delta: float) -> void:

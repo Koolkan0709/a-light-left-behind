@@ -22,6 +22,8 @@ var has_climbing_gear := true
 
 ## Persistent solved puzzle channels (gate ids).
 var solved_gates: Dictionary = {}
+## Locked fights that were already cleared (keyed by scene path::node path).
+var cleared_fights: Dictionary = {}
 ## Runtime channel states that are not persisted (pressure plates etc.).
 var _live_channels: Dictionary = {}
 
@@ -43,6 +45,7 @@ func reset_to_new_game() -> void:
 	brother_weapon_2 = false
 	has_climbing_gear = false
 	solved_gates.clear()
+	cleared_fights.clear()
 	_live_channels.clear()
 	checkpoint_id = ""
 	checkpoint_scene = ""
@@ -58,11 +61,22 @@ func reset_defaults() -> void:
 	brother_weapon_2 = false
 	has_climbing_gear = true
 	solved_gates.clear()
+	cleared_fights.clear()
 	_live_channels.clear()
 	checkpoint_id = ""
 	checkpoint_scene = ""
 	checkpoint_position = Vector2.ZERO
 	max_hp = 6
+
+func mark_fight_cleared(key: String) -> void:
+	if key.is_empty():
+		return
+	cleared_fights[key] = true
+
+func is_fight_cleared(key: String) -> bool:
+	if key.is_empty():
+		return false
+	return bool(cleared_fights.get(key, false))
 
 func unlock_ability(ability: String) -> bool:
 	if ability == "double_jump":
@@ -163,6 +177,7 @@ func to_dict() -> Dictionary:
 			"climbing_gear": has_climbing_gear,
 		},
 		"solved_gates": solved_gates.duplicate(),
+		"cleared_fights": cleared_fights.duplicate(),
 		"max_hp": max_hp,
 		"audio": {
 			"master": audio_master,
@@ -187,6 +202,8 @@ func from_dict(data: Dictionary) -> bool:
 		has_climbing_gear = bool(ab.get("climbing_gear", true))
 	var gates: Variant = data.get("solved_gates", {})
 	solved_gates = gates.duplicate() if gates is Dictionary else {}
+	var fights: Variant = data.get("cleared_fights", {})
+	cleared_fights = fights.duplicate() if fights is Dictionary else {}
 	_live_channels.clear()
 	checkpoint_id = str(data.get("checkpoint_id", ""))
 	checkpoint_scene = str(data.get("scene_path", ""))

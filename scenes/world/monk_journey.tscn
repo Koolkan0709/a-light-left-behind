@@ -1,4 +1,4 @@
-[gd_scene load_steps=62 format=3]
+[gd_scene load_steps=72 format=3]
 
 
 [ext_resource type="Script" path="res://scripts/room_setup.gd" id="1_room"]
@@ -38,6 +38,10 @@
 [ext_resource type="Script" path="res://scripts/rhythm_spike.gd" id="18_spike"]
 
 [ext_resource type="Script" path="res://scripts/locked_fight.gd" id="19_fight"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/hidden_checkpoint.tscn" id="20_hidden"]
+
+[ext_resource type="PackedScene" path="res://scenes/world/route_lantern.tscn" id="21_lantern"]
 
 
 
@@ -168,6 +172,31 @@ size = Vector2(1900.0, 480)
 size = Vector2(40, 480)
 
 
+
+
+[sub_resource type="RectangleShape2D" id="Rect_43"]
+size = Vector2(60, 7720)
+
+[sub_resource type="RectangleShape2D" id="Rect_44"]
+size = Vector2(60, 7720)
+
+[sub_resource type="RectangleShape2D" id="Rect_45"]
+size = Vector2(3960, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_46"]
+size = Vector2(3960, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_47"]
+size = Vector2(220, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_48"]
+size = Vector2(540, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_49"]
+size = Vector2(540, 60)
+
+[sub_resource type="RectangleShape2D" id="Rect_50"]
+size = Vector2(160, 60)
 
 [node name="MonkJourney" type="Node2D"]
 script = ExtResource("1_room")
@@ -1568,3 +1597,177 @@ target_spawn_id = "FromJourney"
 position = Vector2(3460, -7190)
 target_scene = "res://scenes/world/monk_sanctum.tscn"
 target_spawn_id = "FromJourney"
+
+[node name="Boundaries" type="Node2D" parent="."]
+
+[node name="LeftWall" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(-30, -3500)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/LeftWall"]
+shape = SubResource("Rect_43")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/LeftWall"]
+offset_left = -30.0
+offset_top = -3860.0
+offset_right = 30.0
+offset_bottom = 3860.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="RightWall" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(3870, -3500)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/RightWall"]
+shape = SubResource("Rect_44")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/RightWall"]
+offset_left = -30.0
+offset_top = -3860.0
+offset_right = 30.0
+offset_bottom = 3860.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="Ceiling" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(1920, -7350)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/Ceiling"]
+shape = SubResource("Rect_45")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/Ceiling"]
+offset_left = -1980.0
+offset_top = -30.0
+offset_right = 1980.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="Floor" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(1920, 350)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/Floor"]
+shape = SubResource("Rect_46")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/Floor"]
+offset_left = -1980.0
+offset_top = -30.0
+offset_right = 1980.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="RightBreakChimney" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(3730, -2350)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/RightBreakChimney"]
+shape = SubResource("Rect_47")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/RightBreakChimney"]
+offset_left = -110.0
+offset_top = -30.0
+offset_right = 110.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="RightBreakLedgeF" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(3570, -3090)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/RightBreakLedgeF"]
+shape = SubResource("Rect_48")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/RightBreakLedgeF"]
+offset_left = -270.0
+offset_top = -30.0
+offset_right = 270.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="RightBreakExit2" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(3570, -6000)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/RightBreakExit2"]
+shape = SubResource("Rect_49")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/RightBreakExit2"]
+offset_left = -270.0
+offset_top = -30.0
+offset_right = 270.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="LeftBreakK" type="StaticBody2D" parent="Boundaries"]
+position = Vector2(80, -6150)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boundaries/LeftBreakK"]
+shape = SubResource("Rect_50")
+
+[node name="ColorRect" type="ColorRect" parent="Boundaries/LeftBreakK"]
+offset_left = -80.0
+offset_top = -30.0
+offset_right = 80.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.22, 0.21, 0.27, 1.0)
+
+[node name="HiddenCheckpoints" type="Node2D" parent="."]
+
+[node name="HiddenCheckpoint1" parent="HiddenCheckpoints" instance=ExtResource("20_hidden")]
+position = Vector2(3200, -1320)
+checkpoint_id = "MonkHidden1"
+respawn_offset = Vector2(0, -42)
+
+[node name="HiddenCheckpoint2" parent="HiddenCheckpoints" instance=ExtResource("20_hidden")]
+position = Vector2(3300, -4720)
+checkpoint_id = "MonkHidden2"
+respawn_offset = Vector2(0, -42)
+
+[node name="HiddenCheckpoint3" parent="HiddenCheckpoints" instance=ExtResource("20_hidden")]
+position = Vector2(140, -6420)
+checkpoint_id = "MonkHidden3"
+respawn_offset = Vector2(0, -42)
+
+[node name="Lanterns" type="Node2D" parent="."]
+
+[node name="LanternShaft1" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(1730, -500)
+
+[node name="LanternLedgeF" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(3760, -2760)
+
+[node name="LanternMid" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(2210, -3760)
+
+[node name="LanternU2" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(1500, -4460)
+
+[node name="LanternExit2" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(3400, -4720)
+
+[node name="LanternJ3" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(1310, -5280)
+
+[node name="LanternShaft6" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(460, -5840)
+
+[node name="LanternExit3" parent="Lanterns" instance=ExtResource("21_lantern")]
+position = Vector2(3120, -6680)
+
