@@ -1,3 +1,5 @@
+> **Archived.** This file is a historical log from an early pass and is out of date. It is kept for reference only. For the current state of the project read `README.md`; do not plan work from this file.
+
 # Overnight Report - "A Light Left Behind"
 
 Status: FINAL - Phases A-G complete on branch `ai/overnight-alpha`. Local commits only (no push). All phases verified with headless tests + live `godot-ai` runs.
@@ -149,4 +151,4 @@ Top 5 morning priorities:
 ## 9. Confirmations
 
 - `project.godot` `application/run/main_scene` remains `castle_gate.tscn` (`uid://xsik3baw2tkg`). To boot to the title screen instead, set Main Scene to `res://scenes/title_screen.tscn` or run that scene directly.
-- `game_plan.md` and private design notes were never committed; README, code comments and commit messages contain no Part 2 / prequel spoilers. No `git push` was run; Google Drive backups were not touched.
+- `game_plan.md` and private design notes were never committed; README, code comments and commit messages contain no story spoilers. No `git push` was run; Google Drive backups were not touched.

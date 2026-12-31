@@ -16,6 +16,7 @@ const START_SCENE := "res://scenes/world/brother_house.tscn"
 
 func _ready() -> void:
 	get_tree().paused = false
+	AudioManager.play_music("title")
 	_continue_button.disabled = not SaveManager.has_save()
 	_continue_button.pressed.connect(_on_continue_pressed)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
@@ -43,6 +44,8 @@ func _on_continue_pressed() -> void:
 		_new_game_button.grab_focus()
 		return
 	SceneTransition.shortcut_unlock_all = false
+	# Health left over from an earlier run in this session must not carry over.
+	SceneTransition.restore_full_stats()
 	var scene_path := GameState.checkpoint_scene
 	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
 		scene_path = START_SCENE
@@ -54,12 +57,14 @@ func _on_new_game_pressed() -> void:
 	GameState.reset_to_new_game()
 	SaveManager.delete_save()
 	SceneTransition.shortcut_unlock_all = false
+	SceneTransition.restore_full_stats()
 	SceneTransition.travel_to(START_SCENE, "", null)
 
 func _on_arena_pressed() -> void:
 	if SceneTransition.is_busy():
 		return
 	SceneTransition.shortcut_unlock_all = true
+	SceneTransition.restore_full_stats()
 	SceneTransition.travel_to(ARENA_SCENE, "", null)
 
 func _on_settings_pressed() -> void:

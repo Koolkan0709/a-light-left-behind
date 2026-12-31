@@ -755,7 +755,7 @@ func _run() -> void:
 	pen.queue_free()
 	await get_tree().process_frame
 
-	# --- Phase D: The Guardian boss prototype ---
+	# --- Phase D: The Guardian boss (attack-by-attack suite lives in tests/test_boss_guardian.tscn) ---
 	p.queue_free()
 	for stray in get_tree().get_nodes_in_group("enemy_projectiles"):
 		stray.queue_free()
@@ -772,6 +772,17 @@ func _run() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
+	# The boss leaps: give it a wide floor for this section only.
+	var boss_floor := StaticBody2D.new()
+	boss_floor.collision_layer = 1
+	var boss_floor_shape := CollisionShape2D.new()
+	var boss_floor_rect := RectangleShape2D.new()
+	boss_floor_rect.size = Vector2(3200, 40)
+	boss_floor_shape.shape = boss_floor_rect
+	boss_floor_shape.position = Vector2(0, 20)
+	boss_floor.add_child(boss_floor_shape)
+	add_child(boss_floor)
+
 	var test_door: Area2D = load("res://scenes/doorway.tscn").instantiate()
 	test_door.name = "ExitDoor"
 	test_door.position = Vector2(-580, -70)
@@ -779,6 +790,7 @@ func _run() -> void:
 	add_child(test_door)
 
 	var boss: BossPrototype = load("res://scenes/boss_prototype.tscn").instantiate()
+	boss.ai_enabled = false
 	add_child(boss)
 	boss.global_position = Vector2(300, -129)
 	await get_tree().physics_frame
@@ -793,7 +805,7 @@ func _run() -> void:
 	_check(boss._state == BossPrototype.State.DORMANT and boss._visual.scale.y < 0.8, "boss starts slumped and dormant")
 	var pacing: BossPacing = boss.get_node("Pacing") as BossPacing
 	_check(is_equal_approx(pacing.visual_fps_step, 6.0) and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes ~6 fps stepping knobs")
-	_check(pacing.tremor_amplitude >= 12.0 and boss._chains != null and boss._chain_rects.size() >= 3, "boss has strong tremor and chain visuals")
+	_check(pacing.tremor_amplitude >= 12.0 and boss._chains != null and boss._chains.strand_count() >= 3, "boss has strong tremor and chain visuals")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss setup never touches Engine.time_scale")
 	for i in 3:
 		await get_tree().physics_frame
@@ -811,49 +823,36 @@ func _run() -> void:
 	_check(pacing.tremor_offset(0.05, true, false).length() > 0.0 and pacing.tremor_offset(0.05, false, true) == Vector2.ZERO, "tremor only while suppressed")
 	boss._visual_frame = 0
 	boss._update_chain_visual(true, false)
-	var chain_on: Color = boss._chain_rects[0].color
+	var chain_on: Color = boss._chains.color
 	boss._visual_frame = 1
 	boss._update_chain_visual(true, false)
-	_check(boss._chains.visible and chain_on != boss._chain_rects[0].color, "boss chains flash between stepped frames")
+	_check(boss._chains.visible and chain_on != boss._chains.color, "boss chains flash between stepped frames")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "pacing leaves global time scale alone")
-	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.AWAKENING or boss._state == BossPrototype.State.IDLE, "boss awakening progresses")
 	var wake_guard := 0
 	while boss._phase < 1 and wake_guard < 120:
 		await get_tree().physics_frame
 		wake_guard += 1
 	_check(boss._phase == 1 and boss._state == BossPrototype.State.IDLE, "boss enters phase 1 after waking")
-
-	# Phase 1: slowed telegraphed lunge, slam and reposition hop.
 	_check(boss._is_suppressed() and is_equal_approx(boss._state_delta(1.0), 0.5), "phase 1 idle/attack clock is suppressed")
+
+	# Every attack opens with a tell state and remembers what it was.
 	boss._start_lunge()
-	_check(boss._state == BossPrototype.State.LUNGE_TELEGRAPH and boss._last_attack == 1, "phase 1 lunge starts telegraphed")
-	boss._enter_lunge_active()
-	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.LUNGE and boss._attack_hitbox.monitoring and not boss._attack_shape.disabled, "lunge active window enables attack hitbox")
-	boss._after_lunge()
-	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.RECOVER and not boss._attack_hitbox.monitoring and boss._attack_shape.disabled, "lunge end closes attack window")
+	_check(boss._state == BossPrototype.State.LUNGE_TELL and boss._last_attack == BossPrototype.Attack.LUNGE, "chain lunge starts telegraphed")
 	boss._start_slam()
-	_check(boss._state == BossPrototype.State.SLAM_TELEGRAPH and boss._last_attack == 2, "phase 1 slam starts telegraphed")
-	boss._enter_slam_active()
-	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.SLAM and boss._attack_hitbox.monitoring, "slam active window enables attack hitbox")
-	boss._after_slam()
-	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.RECOVER and boss._recover_next == BossPrototype.RecoverNext.IDLE, "phase 1 slam recovers to idle")
+	_check(boss._state == BossPrototype.State.SLAM_TELL and boss._last_attack == BossPrototype.Attack.SLAM, "leaping slam starts telegraphed")
+	boss._start_sweep()
+	_check(boss._state == BossPrototype.State.SWEEP_TELL and boss._last_attack == BossPrototype.Attack.SWEEP, "chain sweep starts telegraphed")
+	boss._start_orbs()
+	_check(boss._state == BossPrototype.State.ORB_TELL and boss._last_attack == BossPrototype.Attack.ORBS, "dark orbs start telegraphed")
+	boss._start_pillars()
+	_check(boss._state == BossPrototype.State.PILLAR_TELL and boss._last_attack == BossPrototype.Attack.PILLARS, "shadow pillars start telegraphed")
+	boss._start_rain()
+	_check(boss._state == BossPrototype.State.RAIN_TELL and boss._last_attack == BossPrototype.Attack.RAIN, "falling chains start telegraphed")
 	boss._enter_idle(false)
-	boss._start_hop()
-	_check(boss._state == BossPrototype.State.HOP and boss.velocity.y < 0.0, "reposition hop leaves the ground")
-	var hop_guard := 0
-	while boss._state != BossPrototype.State.IDLE and hop_guard < 120:
-		await get_tree().physics_frame
-		hop_guard += 1
-	_check(boss._state == BossPrototype.State.IDLE and boss.is_on_floor(), "reposition hop lands into idle")
+	await get_tree().physics_frame
+	_check(not boss._attack_hitbox.monitoring and boss._attack_shape.disabled, "idle boss has no attack hitbox")
 
 	# Phase 2 starts at 30 HP; Surge triggers once at 21 HP even from one huge hit.
-	boss._enter_idle(false)
-	boss._phase = 1
 	p.is_invulnerable = false
 	p._hurt_invuln_timer = 0.0
 	p.velocity = Vector2.ZERO
@@ -902,43 +901,23 @@ func _run() -> void:
 	boss._enter_idle(false)
 	boss._start_lunge()
 	await get_tree().physics_frame
-	_check(boss._state == BossPrototype.State.LUNGE_TELEGRAPH and boss._warnings.boxes.size() >= 1, "boss attack warnings stay visible in surge darkness")
-	boss._enter_lunge_active()
-	await get_tree().physics_frame
-	_check(boss._warnings.boxes.size() >= 1, "active attack box is drawn above surge darkness")
+	_check(boss._state == BossPrototype.State.LUNGE_TELL and boss._warnings.boxes.size() >= 1, "boss attack warnings stay visible in surge darkness")
 	boss._enter_idle(false)
 
-	# Phase 2: combo debuts slam -> lunge -> shockwave, then exhaustion punish window.
-	boss._enter_idle(false)
-	boss._choose_attack(300.0)
-	_check(boss._state == BossPrototype.State.SLAM_TELEGRAPH and boss._combo_step == 0, "phase 2 combo starts with slam")
-	boss._enter_slam_active()
-	boss._after_slam()
-	_check(boss._state == BossPrototype.State.RECOVER and boss._combo_step == 1 and boss._recover_next == BossPrototype.RecoverNext.LUNGE_TELEGRAPH, "phase 2 combo chains slam into lunge")
-	boss._start_lunge()
-	boss._enter_lunge_active()
-	boss._after_lunge()
-	_check(boss._state == BossPrototype.State.RECOVER and boss._combo_step == 2 and boss._recover_next == BossPrototype.RecoverNext.SHOCKWAVE_TELEGRAPH, "phase 2 combo chains lunge into shockwave")
-	boss._start_shockwave()
-	boss._enter_shockwave_cast()
-	var waves := get_tree().get_nodes_in_group("enemy_projectiles")
-	_check(waves.size() == 1 and waves[0] is EnemyProjectile, "phase 2 shockwave spawns a floor projectile")
-	var wave: EnemyProjectile = waves[0]
-	_check(not wave.deflectable and wave.collision_layer == 16 and wave.collision_mask == 3, "shockwave is an un-deflectable layer-5 projectile")
-	_check(signf(wave.direction.x) == boss._facing and wave.damage == boss.shockwave_damage, "shockwave sweeps in the boss facing direction")
+	# Phase 2 chain: the last attack of a chain ends in exhaustion with bonus damage.
+	boss._chain_active = true
+	boss._finish_attack(boss.recover_time)
+	_check(boss._state == BossPrototype.State.RECOVER and boss._exhaust_after, "phase 2 chain ends by heading into exhaustion")
 	boss._state_timer = 0.0
-	boss._tick_shockwave(0.016)
+	boss._tick_recover(0.016)
 	_check(boss._state == BossPrototype.State.EXHAUSTED and is_equal_approx(boss._state_timer, boss.exhaust_time), "combo finisher leaves the boss exhausted")
-	wave.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_check(get_tree().get_nodes_in_group("enemy_projectiles").is_empty(), "shockwave cleans up with room/projectile cleanup")
 	var exhaust_hp := boss.hp
 	boss.take_damage(1, 0.0, false)
 	_check(boss.hp == exhaust_hp - (1 + boss.exhausted_damage_bonus), "exhausted boss takes bonus damage")
 	_check(boss._state == BossPrototype.State.EXHAUSTED, "exhaustion persists while punished")
 
 	# Victory: hidden title, death burst, exit unlock; respawn resets to dormant.
+	boss.exit_unlock_delay = 0.0
 	boss.take_damage(999, 0.0, true)
 	_check(boss.is_dead() and boss._state == BossPrototype.State.DEAD, "boss dies at 0 HP")
 	_check(not boss._title_bar.visible and not boss._visual.visible, "boss death hides title bar and visual")
@@ -948,6 +927,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(boss._attack_shape.disabled and boss._collision_shape.disabled and not boss._attack_hitbox.monitoring, "dead boss leaves no active hitbox or collision")
+	_check(get_tree().get_nodes_in_group("boss_hazards").is_empty(), "dead boss leaves no hazards behind")
 	p.global_position = Vector2(-560, -42)
 	p.velocity = Vector2.ZERO
 	boss._respawn()
@@ -969,6 +949,9 @@ func _run() -> void:
 	var boss_surge_damage := boss.surge_damage
 	# The dormant boss would keep attacking every later test player in this shared scene.
 	boss.queue_free()
+	boss_floor.queue_free()
+	for leftover in get_tree().get_nodes_in_group("enemy_projectiles"):
+		leftover.queue_free()
 	await get_tree().process_frame
 	await get_tree().physics_frame
 
@@ -1843,8 +1826,17 @@ func _run_phase_g_checks(p: Player) -> void:
 		_check(AudioManager.SFX_NAMES.has(sfx_name), "AudioManager knows sfx hook: %s" % sfx_name)
 	var before: int = AudioManager.event_count("ui_click")
 	_check(not AudioManager.play_sfx("not_a_real_sfx"), "unknown sfx is a safe no-op")
-	_check(not AudioManager.play_sfx("ui_click"), "missing audio file is a safe silent no-op")
+	_check(AudioManager.play_sfx("ui_click") == AudioManager.has_sfx("ui_click"), "a known sfx plays exactly when its file exists")
 	_check(AudioManager.event_count("ui_click") == before + 1, "known sfx hook still records its event")
+	for sfx_name in AudioManager.SFX_NAMES:
+		_check(AudioManager.has_sfx(sfx_name), "every sfx hook has an audio file: %s" % sfx_name)
+		_check(AudioManager.play_sfx(sfx_name), "sfx plays through its hook: %s" % sfx_name)
+	for track in ["title", "exploration", "climb", "boss_phase1", "boss_phase2"]:
+		_check(AudioManager.play_music(track), "music track loads and plays: %s" % track)
+		_check(AudioManager._music_player.playing and AudioManager._music_player.bus == "Music", "music plays on the Music bus: %s" % track)
+		var looped: bool = AudioManager._music_player.stream is AudioStreamOggVorbis and (AudioManager._music_player.stream as AudioStreamOggVorbis).loop
+		_check(looped, "music track loops: %s" % track)
+		_check(AudioManager._music_player.stream.get_length() > 20.0, "music track has real length: %s" % track)
 	_check(not AudioManager.play_music("missing_track"), "missing music track is a safe no-op")
 	AudioManager.stop_music()
 	_check(AudioManager.has_sfx("ui_click") == ResourceLoader.exists("res://audio/sfx/ui_click.wav"), "audio manager reports sfx availability truthfully")

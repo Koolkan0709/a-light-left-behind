@@ -1,3 +1,5 @@
+> **Archived.** This file is a historical log from an early pass and is out of date. It is kept for reference only. For the current state of the project read `README.md`; do not plan work from this file.
+
 # AI Progress — Vertical Slice (Passes 1–6)
 
 Resume prompt: "Continue A Light Left Behind vertical slice from AI_PROGRESS.md; run next unfinished pass, verify with Godot CLI + godot-ai, update this file."

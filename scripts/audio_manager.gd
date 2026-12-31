@@ -12,12 +12,16 @@ const POOL_SIZE := 8
 const SFX_NAMES: Array[String] = [
 	"light_swing", "hit_light", "hit_heavy", "hurt", "guard_break", "enemy_die",
 	"jump", "dash", "roll", "checkpoint", "gate_open", "boss_surge", "blessing_break", "ui_click",
+	# The Guardian's attacks.
+	"boss_wake", "boss_tell", "boss_leap", "boss_slam", "boss_chain", "boss_sweep",
+	"boss_orb", "boss_pillar", "boss_chain_drop", "boss_exhaust", "boss_die", "deflect",
 ]
 
 var _sfx_streams: Dictionary = {}
 var _music_streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer
+var _music_track := ""
 var _next := 0
 var _event_counts: Dictionary = {}
 
@@ -44,6 +48,16 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GameState.settings_changed.is_connected(_apply_volumes):
 		GameState.settings_changed.disconnect(_apply_volumes)
+	# Let go of every stream so nothing is still in use when the game closes.
+	if _music_player != null:
+		_music_player.stop()
+		_music_player.stream = null
+	for player_node in _players:
+		player_node.stop()
+		player_node.stream = null
+	_sfx_streams.clear()
+	_music_streams.clear()
+	_music_track = ""
 
 func _ensure_bus(bus_name: String, send: String) -> void:
 	if AudioServer.get_bus_index(bus_name) != -1:
@@ -83,6 +97,10 @@ func play_sfx(sfx_name: String, pitch_variation := 0.0, volume_db := 0.0) -> boo
 	player_node.play()
 	return true
 
+## Name of the track playing now ("" when silent).
+func current_music() -> String:
+	return _music_track if _music_player.playing else ""
+
 func play_music(track: String, loop := true) -> bool:
 	if track.is_empty():
 		stop_music()
@@ -94,6 +112,7 @@ func play_music(track: String, loop := true) -> bool:
 			return false
 		_music_streams[track] = stream
 	if _music_player.stream == stream and _music_player.playing:
+		_music_track = track
 		return true
 	if stream is AudioStreamWAV:
 		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
@@ -101,11 +120,13 @@ func play_music(track: String, loop := true) -> bool:
 		(stream as AudioStreamOggVorbis).loop = loop
 	_music_player.stream = stream
 	_music_player.play()
+	_music_track = track
 	return true
 
 func stop_music() -> void:
 	_music_player.stop()
 	_music_player.stream = null
+	_music_track = ""
 
 static func _percent_to_db(percent: float) -> float:
 	var linear := clampf(percent / 100.0, 0.0, 1.0)

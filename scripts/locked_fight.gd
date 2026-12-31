@@ -13,10 +13,17 @@ signal fight_cleared
 @export var gate_left: NodePath
 @export var gate_right: NodePath
 
+const STRAY_MARGIN_Y := 420.0
+
+## Seconds an enemy may spend outside the gates before it is put back at its post.
+## Without this an enemy shoved out by a closing gate would lock the player in for good.
+@export var stray_grace := 0.6
+
 var _enemies: Array[EnemyBase] = []
 var _active := false
 var _cleared := false
 var _fight_key := ""
+var _stray_time: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("locked_fights")
@@ -31,9 +38,11 @@ func _ready() -> void:
 	_fight_key = _persist_key()
 	if GameState.is_fight_cleared(_fight_key):
 		_cleared = true
+		# Already won: the enemies are simply not there. No sparks or death sounds
+		# on entering the room.
 		for e in _enemies:
 			if is_instance_valid(e) and not e.is_dead():
-				e.take_damage(9999, 0.0, true)
+				e.remove_quietly()
 	_set_gates(false)
 
 ## Stable save key: scene file plus node path, so a cleared fight stays cleared.
@@ -68,12 +77,61 @@ func _start_fight() -> void:
 		_clear_fight()
 		return
 	_active = true
+	_stray_time.clear()
 	_set_gates(true)
+	# Anyone who wandered out through the open gates is pulled back in at once.
+	_recall_strays(stray_grace)
 	fight_started.emit()
 
-func _physics_process(_delta: float) -> void:
-	if _active and enemies_alive() <= 0:
+func _physics_process(delta: float) -> void:
+	if not _active:
+		return
+	_recall_strays(delta)
+	if enemies_alive() <= 0:
 		_clear_fight()
+
+## The space between the two gates. It reaches well above and below the trigger
+## so a flyer's swoop never counts as leaving.
+func arena_rect() -> Rect2:
+	var left := get_node_or_null(gate_left) as Node2D
+	var right := get_node_or_null(gate_right) as Node2D
+	var trig := get_node_or_null(trigger) as Area2D
+	if left == null or right == null or trig == null:
+		return Rect2()
+	var x0 := minf(left.global_position.x, right.global_position.x)
+	var x1 := maxf(left.global_position.x, right.global_position.x)
+	var y0 := trig.global_position.y - STRAY_MARGIN_Y
+	var y1 := trig.global_position.y + STRAY_MARGIN_Y
+	var shape_node := trig.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape_node != null and shape_node.shape is RectangleShape2D:
+		var half := (shape_node.shape as RectangleShape2D).size.y * 0.5
+		var cy := shape_node.global_position.y
+		y0 = cy - half - STRAY_MARGIN_Y
+		y1 = cy + half + STRAY_MARGIN_Y
+	return Rect2(x0, y0, x1 - x0, y1 - y0)
+
+func _recall_strays(delta: float) -> void:
+	var rect := arena_rect()
+	if rect.size.x <= 1.0:
+		return
+	for e in _enemies:
+		if not is_instance_valid(e) or e.is_dead():
+			continue
+		var id := e.get_instance_id()
+		if rect.has_point(e.global_position):
+			_stray_time.erase(id)
+			continue
+		var out_for := float(_stray_time.get(id, 0.0)) + delta
+		if out_for < stray_grace:
+			_stray_time[id] = out_for
+			continue
+		_stray_time.erase(id)
+		var home: Vector2 = e._spawn_position
+		if not rect.has_point(home):
+			home = rect.get_center()
+		e.global_position = home
+		e.velocity = Vector2.ZERO
+		e.reset_physics_interpolation()
 
 func _clear_fight() -> void:
 	_active = false

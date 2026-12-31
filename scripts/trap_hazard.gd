@@ -15,6 +15,15 @@ enum Mode { DAMAGE_KNOCKBACK, DAMAGE_TELEPORT }
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
+func _physics_process(_delta: float) -> void:
+	# Entering is handled by the signal; this catches a player who stays inside
+	# once their hurt i-frames run out. Teleport traps move the player away themselves.
+	if mode != Mode.DAMAGE_KNOCKBACK or SceneTransition.is_busy():
+		return
+	for body in get_overlapping_bodies():
+		if body.is_in_group("player"):
+			_trigger(body as Node2D)
+
 func _on_body_entered(body: Node2D) -> void:
 	if not body.is_in_group("player"):
 		return

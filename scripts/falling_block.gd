@@ -54,6 +54,8 @@ func _ready() -> void:
 	_shape.disabled = true
 	add_child(_shape)
 	_enter_state(State.IDLE)
+	# phase_offset delays the first drop so neighbouring blocks fall out of step.
+	_timer += maxf(phase_offset, 0.0)
 
 func get_state() -> State:
 	return _state

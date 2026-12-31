@@ -6,6 +6,7 @@
 
 [node name="EmptyVaultEnd" instance=ExtResource("1_r1")]
 limit_right = 2880
+music_track = ""
 
 [node name="Bg" parent="." index="0"]
 offset_right = 2880.0

@@ -204,6 +204,7 @@ limit_left = 0
 limit_top = -7320
 limit_right = 3840
 limit_bottom = 200
+music_track = "climb"
 
 [node name="Bg" type="ColorRect" parent="."]
 z_index = -10

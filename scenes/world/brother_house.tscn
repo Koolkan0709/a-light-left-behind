@@ -23,6 +23,7 @@ limit_left = 0
 limit_top = -640
 limit_right = 1600
 limit_bottom = 0
+music_track = "title"
 
 [node name="Bg" type="ColorRect" parent="."]
 z_index = -10

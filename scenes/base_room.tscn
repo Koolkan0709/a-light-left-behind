@@ -9,7 +9,7 @@ script = ExtResource("1_r1")
 limit_left = 0
 limit_top = -768
 limit_right = 3360
-limit_bottom = 0
+limit_bottom = 96
 
 [node name="Bg" type="ColorRect" parent="."]
 z_index = -10

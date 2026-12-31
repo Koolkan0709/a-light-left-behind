@@ -1,17 +1,20 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/boss_prototype.gd" id="1_boss"]
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="2_visual"]
 [ext_resource type="Script" path="res://scripts/boss_pacing.gd" id="3_pacing"]
 [ext_resource type="Script" path="res://scripts/surge_warning_overlay.gd" id="4_warning"]
+[ext_resource type="Script" path="res://scripts/guardian_chain_visual.gd" id="5_chain"]
+[ext_resource type="Script" path="res://scripts/guardian_tell_painter.gd" id="6_tells"]
 
 [sub_resource type="Shader" id="Shader_surge_dark"]
-code = "shader_type canvas_item;\nuniform vec2 light_center = vec2(960.0, 540.0);\nuniform float light_radius = 190.0;\nuniform vec4 dark_color : source_color = vec4(0.015, 0.012, 0.025, 1.0);\nuniform float darkness = 0.96;\nvoid fragment() {\n\tfloat d = distance(FRAGCOORD.xy, light_center);\n\tfloat a = mix(0.0, darkness, smoothstep(light_radius * 0.55, light_radius * 1.45, d));\n\tCOLOR = vec4(dark_color.rgb, a);\n}"
+code = "shader_type canvas_item;\nuniform vec2 light_center = vec2(960.0, 540.0);\nuniform float light_radius = 190.0;\nuniform vec2 rect_size = vec2(1920.0, 1080.0);\nuniform vec4 dark_color : source_color = vec4(0.015, 0.012, 0.025, 1.0);\nuniform float darkness = 0.96;\nvoid fragment() {\n\tfloat d = distance(UV * rect_size, light_center);\n\tfloat a = mix(0.0, darkness, smoothstep(light_radius * 0.55, light_radius * 1.45, d));\n\tCOLOR = vec4(dark_color.rgb, a);\n}"
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_surge_dark"]
 shader = SubResource("Shader_surge_dark")
 shader_parameter/light_center = Vector2(960, 540)
 shader_parameter/light_radius = 190.0
+shader_parameter/rect_size = Vector2(1920, 1080)
 shader_parameter/dark_color = Color(0.015, 0.012, 0.025, 1)
 shader_parameter/darkness = 0.96
 
@@ -19,7 +22,7 @@ shader_parameter/darkness = 0.96
 size = Vector2(170, 258)
 
 [sub_resource type="RectangleShape2D" id="Rect_contact"]
-size = Vector2(170, 258)
+size = Vector2(120, 240)
 
 [sub_resource type="RectangleShape2D" id="Rect_attack"]
 size = Vector2(150, 176)
@@ -114,51 +117,9 @@ color = Color(0.28, 0.12, 0.34, 1)
 
 [node name="Chains" type="Node2D" parent="Visual"]
 visible = false
-
-[node name="ChainTop" type="ColorRect" parent="Visual/Chains"]
-offset_left = -132.0
-offset_top = -98.0
-offset_right = 132.0
-offset_bottom = -84.0
-rotation = -0.18
-mouse_filter = 2
-color = Color(0.25, 0.08, 0.32, 0.55)
-
-[node name="ChainMid" type="ColorRect" parent="Visual/Chains"]
-offset_left = -136.0
-offset_top = -32.0
-offset_right = 136.0
-offset_bottom = -18.0
-rotation = 0.22
-mouse_filter = 2
-color = Color(0.25, 0.08, 0.32, 0.55)
-
-[node name="ChainLow" type="ColorRect" parent="Visual/Chains"]
-offset_left = -126.0
-offset_top = 36.0
-offset_right = 126.0
-offset_bottom = 50.0
-rotation = -0.16
-mouse_filter = 2
-color = Color(0.25, 0.08, 0.32, 0.55)
-
-[node name="ChainVertLeft" type="ColorRect" parent="Visual/Chains"]
-offset_left = -66.0
-offset_top = -136.0
-offset_right = -52.0
-offset_bottom = 116.0
-rotation = 0.35
-mouse_filter = 2
-color = Color(0.25, 0.08, 0.32, 0.55)
-
-[node name="ChainVertRight" type="ColorRect" parent="Visual/Chains"]
-offset_left = 44.0
-offset_top = -136.0
-offset_right = 58.0
-offset_bottom = 116.0
-rotation = -0.35
-mouse_filter = 2
-color = Color(0.25, 0.08, 0.32, 0.55)
+script = ExtResource("5_chain")
+link_length = 20.0
+link_width = 11.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Rect_body")
@@ -190,6 +151,16 @@ offset_right = 75.0
 offset_bottom = 88.0
 mouse_filter = 2
 color = Color(1, 0.52, 0.3, 0.65)
+
+[node name="ChainVisual" type="Node2D" parent="."]
+z_index = 1
+script = ExtResource("5_chain")
+link_length = 22.0
+link_width = 12.0
+
+[node name="Tells" type="Node2D" parent="."]
+z_index = 3
+script = ExtResource("6_tells")
 
 [node name="Pacing" type="Node" parent="."]
 script = ExtResource("3_pacing")

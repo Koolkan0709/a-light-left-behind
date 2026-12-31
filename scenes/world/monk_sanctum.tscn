@@ -8,6 +8,7 @@
 
 [node name="MonkSanctum" instance=ExtResource("1_r1")]
 limit_right = 3264
+music_track = "title"
 
 [node name="Bg" parent="." index="0"]
 offset_right = 3264.0

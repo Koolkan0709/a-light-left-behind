@@ -37,6 +37,7 @@ var _dead := false
 var _flash_timer := 0.0
 var _respawn_timer := 0.0
 var _spawn_position := Vector2.ZERO
+var _quiet_death := false
 var _visual: CharacterVisual
 var _contact_hitbox: Area2D
 var _collision_shape: CollisionShape2D
@@ -53,6 +54,16 @@ func _ready() -> void:
 
 func is_dead() -> bool:
 	return _dead
+
+## Puts the enemy straight into its dead state with no spark, burst or sound.
+## For rooms that load with the enemy already beaten (a locked fight won earlier).
+func remove_quietly() -> void:
+	if _dead:
+		return
+	_quiet_death = true
+	hp = 0
+	_die()
+	_quiet_death = false
 
 ## is_heavy marks heavy attacks so subclasses can apply a stronger stagger break.
 func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
@@ -123,8 +134,9 @@ func _die() -> void:
 		burst_color = _visual.base_color.lightened(0.15)
 		_visual.set_flash(false)
 		_visual.visible = false
-	VfxHelper.death_burst(_vfx_parent(), global_position, burst_color)
-	AudioManager.play_sfx("enemy_die", 0.06)
+	if not _quiet_death:
+		VfxHelper.death_burst(_vfx_parent(), global_position, burst_color)
+		AudioManager.play_sfx("enemy_die", 0.06)
 	_set_contact_active(false)
 	if _collision_shape != null:
 		_collision_shape.set_deferred("disabled", true)

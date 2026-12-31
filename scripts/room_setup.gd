@@ -14,8 +14,12 @@ extends Node2D
 @export var retry_target_scene := ""
 @export var retry_target_spawn_id := ""
 @export var healing_disabled := false
+## Music for this room: a track name under res://audio/music/ ("" = silence).
+## A track that is already playing carries on across the doorway.
+@export var music_track := "exploration"
 
 func _ready() -> void:
+	AudioManager.play_music(music_track)
 	var player := get_node_or_null("Player") as CharacterBody2D
 	if player == null:
 		return

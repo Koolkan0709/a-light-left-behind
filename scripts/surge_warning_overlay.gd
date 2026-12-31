@@ -2,6 +2,8 @@ extends Control
 
 ## Draws boss attack warning boxes above the surge darkness layer.
 ## Boxes are stored as world-space rects and mapped through the camera transform.
+## Each box is {"rect": Rect2, "color": Color} with an optional "outline": false
+## for soft glows (the Guardian's visor and its gathering orbs).
 
 var boxes: Array = []
 
@@ -17,4 +19,5 @@ func _draw() -> void:
 		var bottom_right: Vector2 = xform * rect.end
 		var screen_rect := Rect2(top_left, bottom_right - top_left)
 		draw_rect(screen_rect, box["color"], true)
-		draw_rect(screen_rect, Color(1.0, 0.86, 0.7, 0.9), false, 2.0)
+		if bool(box.get("outline", true)):
+			draw_rect(screen_rect, Color(1.0, 0.86, 0.7, 0.9), false, 2.0)
