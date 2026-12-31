@@ -42,6 +42,7 @@ func _on_continue_pressed() -> void:
 		_status_label.text = "Save file unreadable. Start a New Game."
 		_new_game_button.grab_focus()
 		return
+	SceneTransition.shortcut_unlock_all = false
 	var scene_path := GameState.checkpoint_scene
 	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
 		scene_path = START_SCENE
@@ -52,11 +53,13 @@ func _on_new_game_pressed() -> void:
 		return
 	GameState.reset_to_new_game()
 	SaveManager.delete_save()
+	SceneTransition.shortcut_unlock_all = false
 	SceneTransition.travel_to(START_SCENE, "", null)
 
 func _on_arena_pressed() -> void:
 	if SceneTransition.is_busy():
 		return
+	SceneTransition.shortcut_unlock_all = true
 	SceneTransition.travel_to(ARENA_SCENE, "", null)
 
 func _on_settings_pressed() -> void:

@@ -20,6 +20,11 @@ limit_left = 0
 limit_top = -840
 limit_right = 2400
 limit_bottom = 0
+standalone_unlock_all = true
+retry_at_checkpoint = true
+retry_target_scene = "res://scenes/castle_interior_test.tscn"
+retry_target_spawn_id = "CastleInterior"
+healing_disabled = true
 
 [node name="Bg" type="ColorRect" parent="."]
 z_index = -10
@@ -260,7 +265,6 @@ position = Vector2(170, -42)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(170, -42)
-unlock_all_for_test = true
 
 [node name="Boss" parent="." instance=ExtResource("3_boss")]
 position = Vector2(1960, -129)

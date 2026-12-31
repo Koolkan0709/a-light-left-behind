@@ -689,14 +689,16 @@ func _run() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(boss.collision_layer == 4 and boss.collision_mask == 1, "boss layers")
-	_check(boss.max_hp >= 20 and boss.knockback_multiplier < 0.25 and boss.contact_damage > 0, "boss is durable, knockback resistant and deals contact damage")
+	_check(boss.max_hp == 60 and boss.phase2_hp == 30 and boss.surge_trigger_hp == 21, "boss has 60 HP, phase 2 at 30 HP and surge at 21 HP")
+	_check(boss.knockback_multiplier < 0.25 and boss.contact_damage > 0, "boss is durable, knockback resistant and deals contact damage")
 	var boss_rect := boss.get_node("Visual/ColorRect") as ColorRect
 	_check(boss_rect.size.y >= 225.0 and boss_rect.size.y <= 300.0, "boss placeholder is 225-300 px tall")
 	_check(boss.get("hp_bar_size") == null and boss.find_children("*", "ProgressBar", true, false).is_empty(), "boss has zero floating hp bars")
 	_check(boss._title_bar is CanvasLayer and not boss._title_bar.visible, "boss title bar starts hidden")
 	_check(boss._state == BossPrototype.State.DORMANT and boss._visual.scale.y < 0.8, "boss starts slumped and dormant")
 	var pacing: BossPacing = boss.get_node("Pacing") as BossPacing
-	_check(pacing.visual_fps_step > 0.0 and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes tuning knobs")
+	_check(is_equal_approx(pacing.visual_fps_step, 4.0) and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes ~4 fps stepping knobs")
+	_check(pacing.tremor_amplitude >= 12.0 and boss._chains != null and boss._chain_rects.size() >= 3, "boss has strong tremor and chain visuals")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss setup never touches Engine.time_scale")
 	for i in 3:
 		await get_tree().physics_frame
@@ -710,8 +712,14 @@ func _run() -> void:
 	_check(boss._state == BossPrototype.State.AWAKENING and boss._title_bar.visible, "boss wakes on proximity and shows title bar")
 	_check(is_equal_approx(pacing.state_delta(1.0, true, false), 0.5), "suppressed state clock runs at local tempo scale")
 	_check(is_equal_approx(pacing.state_delta(1.0, false, false), 1.0), "unsuppressed state clock runs at full speed")
-	_check(pacing.consume_visual_tick(0.2, true, false) and not pacing.consume_visual_tick(0.01, true, false), "visual pose steps at visual_fps_step")
+	_check(pacing.consume_visual_tick(0.3, true, false) and not pacing.consume_visual_tick(0.01, true, false), "visual pose steps at visual_fps_step")
 	_check(pacing.tremor_offset(0.05, true, false).length() > 0.0 and pacing.tremor_offset(0.05, false, true) == Vector2.ZERO, "tremor only while suppressed")
+	boss._visual_frame = 0
+	boss._update_chain_visual(true, false)
+	var chain_on: Color = boss._chain_rects[0].color
+	boss._visual_frame = 1
+	boss._update_chain_visual(true, false)
+	_check(boss._chains.visible and chain_on != boss._chain_rects[0].color, "boss chains flash between stepped frames")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "pacing leaves global time scale alone")
 	await get_tree().physics_frame
 	_check(boss._state == BossPrototype.State.AWAKENING or boss._state == BossPrototype.State.IDLE, "boss awakening progresses")
@@ -748,7 +756,7 @@ func _run() -> void:
 		hop_guard += 1
 	_check(boss._state == BossPrototype.State.IDLE and boss.is_on_floor(), "reposition hop lands into idle")
 
-	# ~50% HP Surge: smooth 60fps single strike; Blessing Break survives at 1 HP.
+	# Phase 2 starts at 30 HP; Surge triggers once at 21 HP even from one huge hit.
 	boss._enter_idle(false)
 	boss._phase = 1
 	p.is_invulnerable = false
@@ -759,26 +767,27 @@ func _run() -> void:
 	p._set_hp(p.max_hp)
 	p.global_position = Vector2(boss.global_position.x - 150.0, -42.0)
 	await get_tree().physics_frame
-	var target_hp := int(ceil(float(boss.max_hp) * boss.surge_trigger_ratio))
-	var surge_trigger_damage := boss.hp - target_hp
-	_check(surge_trigger_damage > 0 and boss.take_damage(surge_trigger_damage, 0.0, false), "boss reaches surge threshold")
-	_check(boss._state == BossPrototype.State.SURGE and boss._surged and boss.hp == target_hp, "50% HP triggers the Surge")
+	_check(boss.hp == 60 and boss.take_damage(30, 0.0, false), "boss takes phase-2 threshold hit")
+	_check(boss.hp == 30 and boss._phase == 2 and not boss._surged and boss._state != BossPrototype.State.SURGE, "phase 2 starts at 30 HP")
+	_check(boss.take_damage(999, 0.0, true), "single huge hit is clamped before surge threshold")
+	_check(boss.hp == 21 and boss._state == BossPrototype.State.SURGE and boss._surged and not boss.is_dead(), "single big hit cannot skip the 21 HP Surge")
 	_check(not boss._is_suppressed() and is_equal_approx(boss._state_delta(1.0), 1.0), "Surge releases local clock to smooth 60fps")
+	_check(boss._surge_aura.visible and boss._chains.visible, "Surge visibly shows dark power taking control")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "Surge never alters Engine.time_scale")
 	var surge_guard := 0
 	while p.has_blessing and surge_guard < 120:
 		await get_tree().physics_frame
 		surge_guard += 1
-	_check(not p.has_blessing and GameState.has_blessing, "blessed lethal surge spends current-life Blessing without losing it permanently")
-	_check(p.hp == 1 and p.is_alive(), "Blessing Break caps dark-power surge at 1 HP")
-	_check(p.velocity.x < 0.0, "Blessing Break knocks the player back")
+	_check(not p.has_blessing and GameState.has_blessing, "blessed surge spends current-life Blessing without losing it permanently")
+	_check(p.hp == 1 and p.is_alive(), "dark-power surge leaves the player at 1 HP")
+	_check(p.velocity.x < 0.0, "surge knocks the player back")
 	var fresh_player: Player = load("res://scenes/player.tscn").instantiate()
 	add_child(fresh_player)
 	_check(fresh_player.has_blessing, "respawned player receives Blessing back from GameState")
 	fresh_player.queue_free()
 	await get_tree().process_frame
 	var phase2_guard := 0
-	while boss._phase < 2 and phase2_guard < 120:
+	while boss._state != BossPrototype.State.RECOVER and phase2_guard < 240:
 		await get_tree().physics_frame
 		phase2_guard += 1
 	_check(boss._phase == 2 and boss._surged and boss._state == BossPrototype.State.RECOVER, "Surge ends in phase 2 recovery")
@@ -828,23 +837,33 @@ func _run() -> void:
 	p.velocity = Vector2.ZERO
 	boss._respawn()
 	await get_tree().physics_frame
-	_check(not boss.is_dead() and boss.hp == boss.max_hp and boss._state == BossPrototype.State.DORMANT, "boss respawn resets to full HP and dormant")
+	_check(not boss.is_dead() and boss.hp == boss.max_hp and boss.hp == 60 and boss._state == BossPrototype.State.DORMANT and not boss._surged, "boss respawn resets to 60 HP dormant and surge-ready")
 	_check(not boss._title_bar.visible and boss._visual.visible and not boss._collision_shape.disabled, "boss respawn restores visual and collision")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss fight leaves Engine.time_scale at 1.0")
+	boss._awaken()
+	var retry_wake_guard := 0
+	while boss._state != BossPrototype.State.IDLE and retry_wake_guard < 120:
+		await get_tree().physics_frame
+		retry_wake_guard += 1
+	boss._phase = 1
+	_check(boss.take_damage(999, 0.0, true) and boss._state == BossPrototype.State.SURGE and boss.hp == 21 and boss._surged, "Surge works again on retry")
+	boss._respawn()
+	await get_tree().physics_frame
+	_check(not boss.is_dead() and boss.hp == 60 and boss._state == BossPrototype.State.DORMANT and not boss._surged, "retry reset restores boss dormant at 60 HP")
 
 	await _run_phase_e_checks(p)
 	await _run_phase_f_checks(p)
 	await _run_phase_g_checks(p)
 
-	# Unblessed dark-power surge stays lethal and requests a clean room reset (kept last).
+	# Dark-power surge never kills, even without Blessing (kept last).
 	p.is_invulnerable = false
 	p._hurt_invuln_timer = 0.0
 	p.has_blessing = false
 	GameState.has_blessing = false
 	p._set_hp(p.max_hp)
-	var lethal_hit: bool = p.take_damage(boss.surge_damage, Vector2(-300.0, -120.0), true)
-	_check(lethal_hit and p.hp == 0 and not p.is_alive(), "unblessed dark-power surge is lethal")
-	_check(SceneTransition.is_busy(), "player death requests a clean room reset")
+	var surge_hit: bool = p.take_damage(boss.surge_damage, Vector2(-300.0, -120.0), true)
+	_check(surge_hit and p.hp == 1 and p.is_alive(), "unblessed dark-power surge leaves 1 HP and never kills")
+	_check(not p.has_blessing and not SceneTransition.is_busy(), "unblessed surge neither grants Blessing nor requests a respawn")
 
 	if _failures.is_empty():
 		print("VERTICAL_SLICE_TESTS_PASS")
@@ -1174,13 +1193,19 @@ func _run_phase_f_checks(p: Player) -> void:
 		if pr != null:
 			pr.free()
 
-	# Standalone test scenes opt into every ability so they stay fully playable.
-	for test_scene_path in ["res://scenes/test_room.tscn", "res://scenes/scroll_test.tscn", "res://scenes/combat_showcase_test.tscn", "res://scenes/castle_interior_test.tscn", "res://scenes/boss_arena_test.tscn"]:
+	# Sandbox scenes opt into every ability; real-game rooms follow run unlocks except direct/shortcut entry.
+	for test_scene_path in ["res://scenes/test_room.tscn", "res://scenes/scroll_test.tscn", "res://scenes/combat_showcase_test.tscn"]:
 		var test_scene: Node = _load_unadded(String(test_scene_path))
 		var test_player := test_scene.get_node_or_null("Player") as Player if test_scene != null else null
 		_check(test_player != null and test_player.unlock_all_for_test, "test scene unlocks all abilities: %s" % test_scene_path)
 		if test_scene != null:
 			test_scene.free()
+	for real_scene_path in ["res://scenes/castle_interior_test.tscn", "res://scenes/boss_arena_test.tscn"]:
+		var real_scene: Node = _load_unadded(String(real_scene_path))
+		var real_player := real_scene.get_node_or_null("Player") as Player if real_scene != null else null
+		_check(real_scene != null and bool(real_scene.get("standalone_unlock_all")) and real_player != null and not real_player.unlock_all_for_test, "real-game scene follows run unlocks: %s" % real_scene_path)
+		if real_scene != null:
+			real_scene.free()
 
 	# Castle interior showcase contents.
 	var interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
@@ -1207,8 +1232,89 @@ func _run_phase_f_checks(p: Player) -> void:
 		_check(vault_door != null and bool(vault_door.get("locked")) and str(vault_door.get("unlock_channel")) == "boss_defeated", "vault door starts locked behind the boss victory channel")
 		interior.free()
 
-	# Vault door opens when the boss_defeated channel activates.
+	# Entry modes: normal play keeps only picked-up abilities; F6 and Arena shortcut unlock all.
+	var saved_entered := SceneTransition.scene_entered_via_transition
+	var saved_shortcut := SceneTransition.shortcut_unlock_all
+	var saved_entry_spawn := SceneTransition.entry_spawn_id
+	GameState.reset_to_new_game()
+	SceneTransition.scene_entered_via_transition = true
+	SceneTransition.shortcut_unlock_all = false
+	SceneTransition.restore_full_stats()
+	var arena_normal: Node = _load_unadded("res://scenes/boss_arena_test.tscn")
+	add_child(arena_normal)
+	await get_tree().process_frame
+	var arena_normal_player := arena_normal.get_node("Player") as Player
+	_check(not arena_normal_player.unlock_all_for_test and not arena_normal_player.has_dash and not arena_normal_player.has_roll and not arena_normal_player.has_weapon and not arena_normal_player.has_blessing, "normal playthrough grants only picked-up abilities in boss arena")
+	_check(arena_normal.get_node_or_null("CheckpointShrine") == null and bool(arena_normal.get("healing_disabled")), "boss arena has no healing shrine")
+	arena_normal_player._set_hp(2)
+	arena_normal_player.heal(5)
+	_check(arena_normal_player.hp == 2, "boss arena blocks healing")
+	_check(bool(arena_normal.get("retry_at_checkpoint")) and str(arena_normal.get("retry_target_scene")) == "res://scenes/castle_interior_test.tscn", "boss arena retries at the pre-arena shrine")
+	arena_normal.queue_free()
+	await get_tree().process_frame
+
+	GameState.reset_to_new_game()
+	SceneTransition.restore_full_stats()
+	SceneTransition.scene_entered_via_transition = false
+	SceneTransition.shortcut_unlock_all = false
+	var arena_direct: Node = _load_unadded("res://scenes/boss_arena_test.tscn")
+	add_child(arena_direct)
+	await get_tree().process_frame
+	var arena_direct_player := arena_direct.get_node("Player") as Player
+	_check(arena_direct_player.unlock_all_for_test and arena_direct_player.has_weapon and arena_direct_player.has_heavy and arena_direct_player.has_dash and arena_direct_player.has_roll and arena_direct_player.has_blessing and not arena_direct_player.has_double_jump, "direct F6 boss arena grants all abilities except double jump")
+	_check(SceneTransition.shortcut_unlock_all, "direct F6 standalone run keeps unlock-all for connected scenes")
+	arena_direct.queue_free()
+	await get_tree().process_frame
+
+	GameState.reset_to_new_game()
+	SceneTransition.restore_full_stats()
+	SceneTransition.scene_entered_via_transition = true
+	SceneTransition.shortcut_unlock_all = true
+	var arena_shortcut: Node = _load_unadded("res://scenes/boss_arena_test.tscn")
+	add_child(arena_shortcut)
+	await get_tree().process_frame
+	var arena_shortcut_player := arena_shortcut.get_node("Player") as Player
+	_check(arena_shortcut_player.unlock_all_for_test and arena_shortcut_player.has_blessing and arena_shortcut_player.has_weapon, "title Arena shortcut grants all abilities")
+	arena_shortcut.queue_free()
+	await get_tree().process_frame
+
+	GameState.reset_to_new_game()
+	SceneTransition.restore_full_stats()
+	SceneTransition.scene_entered_via_transition = true
+	SceneTransition.shortcut_unlock_all = false
+	var interior_normal: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
+	add_child(interior_normal)
+	await get_tree().process_frame
+	var interior_normal_player := interior_normal.get_node("Player") as Player
+	_check(not interior_normal_player.unlock_all_for_test and not interior_normal_player.has_dash and not interior_normal_player.has_blessing, "normal playthrough grants only picked-up abilities in castle interior")
+	interior_normal.queue_free()
+	await get_tree().process_frame
+
+	# Retry spawns at the pre-arena CastleShrine position with full HP.
+	GameState.reset_to_new_game()
+	SceneTransition.restore_full_stats()
+	SceneTransition.scene_entered_via_transition = true
+	SceneTransition.shortcut_unlock_all = false
+	SceneTransition.next_spawn_id = "CastleInterior"
+	var interior_retry: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
+	add_child(interior_retry)
+	await get_tree().process_frame
+	var retry_player := interior_retry.get_node("Player") as Player
+	var castle_shrine := interior_retry.get_node_or_null("CastleShrine") as CheckpointShrine
+	_check(castle_shrine != null and retry_player.global_position.distance_to(castle_shrine.global_position + castle_shrine.respawn_offset) < 2.0, "arena retry spawns at the pre-arena shrine")
+	_check(retry_player.hp == retry_player.max_hp, "arena retry starts at full HP")
+	interior_retry.queue_free()
+	await get_tree().process_frame
+	SceneTransition.next_spawn_id = ""
+	SceneTransition.scene_entered_via_transition = saved_entered
+	SceneTransition.shortcut_unlock_all = saved_shortcut
+	SceneTransition.entry_spawn_id = saved_entry_spawn
+	SceneTransition.restore_full_stats()
 	GameState.reset_defaults()
+
+	# Vault door opens when the boss_defeated channel activates.
+	SceneTransition.scene_entered_via_transition = true
+	SceneTransition.shortcut_unlock_all = false
 	var live_interior: Node = _load_unadded("res://scenes/castle_interior_test.tscn")
 	if live_interior != null:
 		add_child(live_interior)
@@ -1226,6 +1332,8 @@ func _run_phase_f_checks(p: Player) -> void:
 		GameState.reset_defaults()
 		SceneTransition.restore_full_stats()
 		SceneTransition.cancel_hitstop()
+	SceneTransition.scene_entered_via_transition = saved_entered
+	SceneTransition.shortcut_unlock_all = saved_shortcut
 	await get_tree().process_frame
 
 func _run_phase_g_checks(p: Player) -> void:

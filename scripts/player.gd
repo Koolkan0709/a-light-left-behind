@@ -37,6 +37,8 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var has_heavy := false
 ## Sandbox/test scenes opt in so every ability can be tried without a run.
 @export var unlock_all_for_test := false
+## Arena rooms block healing; retry restores full HP from the pre-arena shrine.
+@export var healing_disabled := false
 ## Double jump is cut from Part 1; permanently locked off.
 @export var has_double_jump := false
 
@@ -636,7 +638,7 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_do
 		return false
 	if is_dodge_active() and not ignore_dodge_iframes:
 		return false
-	if dark_power and amount >= hp and has_blessing:
+	if dark_power and amount >= hp:
 		_trigger_blessing_break(knockback)
 		return true
 	_cancel_attack(true)
@@ -663,15 +665,24 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_do
 		_update_visual_state()
 	return true
 
+## Scripted arena-wide dark surge: ignores roll/hurt i-frames, leaves 1 HP and never kills.
+func apply_surge(knockback: Vector2) -> bool:
+	if _is_dead or SceneTransition.is_busy():
+		return false
+	_trigger_blessing_break(knockback)
+	return true
+
 func _trigger_blessing_break(knockback: Vector2) -> void:
 	# Spends only this life's Blessing; GameState keeps it so death/retry/shrines restore it.
+	var had_blessing := has_blessing
 	has_blessing = false
-	AudioManager.play_sfx("blessing_break")
+	AudioManager.play_sfx("blessing_break" if had_blessing else "hurt", 0.05)
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
 	_reset_wall_state()
 	_clear_buffers()
+	_set_low_hitbox(false)
 	_hurt_stun_timer = hurt_stun_duration
 	_hurt_invuln_timer = maxf(hurt_invulnerability, blessing_break_invulnerability)
 	_hurt_flash_timer = maxf(hurt_flash_duration, 0.22)
@@ -680,11 +691,12 @@ func _trigger_blessing_break(knockback: Vector2) -> void:
 	camera.add_trauma(0.65)
 	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(1.0, 0.9, 0.45, 1.0), true)
 	_set_hp(1)
-	blessing_broken.emit()
+	if had_blessing:
+		blessing_broken.emit()
 	_update_visual_state()
 
 func heal(amount: int) -> void:
-	if _is_dead or amount <= 0:
+	if _is_dead or amount <= 0 or healing_disabled:
 		return
 	_set_hp(hp + amount)
 

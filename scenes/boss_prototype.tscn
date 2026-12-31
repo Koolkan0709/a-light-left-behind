@@ -17,11 +17,21 @@ size = Vector2(150, 176)
 collision_layer = 4
 collision_mask = 1
 script = ExtResource("1_boss")
-max_hp = 24
+max_hp = 60
 knockback_multiplier = 0.08
 contact_damage = 1
 respawn_delay = 0.0
 exit_door_path = NodePath("../ExitDoor")
+
+[node name="SurgeAura" type="ColorRect" parent="."]
+visible = false
+z_index = -1
+offset_left = -190.0
+offset_top = -180.0
+offset_right = 190.0
+offset_bottom = 160.0
+mouse_filter = 2
+color = Color(0.28, 0.06, 0.38, 0.55)
 
 [node name="Visual" type="Node2D" parent="."]
 script = ExtResource("2_visual")
@@ -73,6 +83,54 @@ offset_bottom = 94.0
 mouse_filter = 2
 color = Color(0.28, 0.25, 0.23, 1)
 
+[node name="Chains" type="Node2D" parent="Visual"]
+visible = false
+
+[node name="ChainTop" type="ColorRect" parent="Visual/Chains"]
+offset_left = -132.0
+offset_top = -98.0
+offset_right = 132.0
+offset_bottom = -84.0
+rotation = -0.18
+mouse_filter = 2
+color = Color(0.25, 0.08, 0.32, 0.55)
+
+[node name="ChainMid" type="ColorRect" parent="Visual/Chains"]
+offset_left = -136.0
+offset_top = -32.0
+offset_right = 136.0
+offset_bottom = -18.0
+rotation = 0.22
+mouse_filter = 2
+color = Color(0.25, 0.08, 0.32, 0.55)
+
+[node name="ChainLow" type="ColorRect" parent="Visual/Chains"]
+offset_left = -126.0
+offset_top = 36.0
+offset_right = 126.0
+offset_bottom = 50.0
+rotation = -0.16
+mouse_filter = 2
+color = Color(0.25, 0.08, 0.32, 0.55)
+
+[node name="ChainVertLeft" type="ColorRect" parent="Visual/Chains"]
+offset_left = -66.0
+offset_top = -136.0
+offset_right = -52.0
+offset_bottom = 116.0
+rotation = 0.35
+mouse_filter = 2
+color = Color(0.25, 0.08, 0.32, 0.55)
+
+[node name="ChainVertRight" type="ColorRect" parent="Visual/Chains"]
+offset_left = 44.0
+offset_top = -136.0
+offset_right = 58.0
+offset_bottom = 116.0
+rotation = -0.35
+mouse_filter = 2
+color = Color(0.25, 0.08, 0.32, 0.55)
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Rect_body")
 
@@ -106,6 +164,9 @@ color = Color(1, 0.52, 0.3, 0.65)
 
 [node name="Pacing" type="Node" parent="."]
 script = ExtResource("3_pacing")
+visual_fps_step = 4.0
+tremor_amplitude = 18.0
+tremor_frequency = 34.0
 
 [node name="TitleBar" type="CanvasLayer" parent="."]
 visible = false

@@ -7,23 +7,52 @@ extends Node2D
 @export var limit_top := -1200
 @export var limit_right := 5760
 @export var limit_bottom := 200
+## Real-game rooms that are also used as standalone boss/test scenes.
+@export var standalone_unlock_all := false
+## Boss arena retries from the shrine before the arena instead of in place.
+@export var retry_at_checkpoint := false
+@export var retry_target_scene := ""
+@export var retry_target_spawn_id := ""
+@export var healing_disabled := false
 
 func _ready() -> void:
 	var player := get_node_or_null("Player") as CharacterBody2D
 	if player == null:
 		return
 
+	if standalone_unlock_all and (not SceneTransition.scene_entered_via_transition or SceneTransition.shortcut_unlock_all):
+		# A direct F6 run stays unlock-all for scenes reached from it this session.
+		SceneTransition.shortcut_unlock_all = true
+		player.set("unlock_all_for_test", true)
+		if player.has_method("refresh_unlocks"):
+			player.call("refresh_unlocks")
+	if healing_disabled and player is Player:
+		(player as Player).healing_disabled = true
+
 	var spawn_id := SceneTransition.next_spawn_id
 	SceneTransition.next_spawn_id = ""
 	var marker: Marker2D = null
 	if not spawn_id.is_empty():
 		marker = find_child(spawn_id, true, false) as Marker2D
-	if marker == null:
-		marker = find_child("SafeRespawn", true, false) as Marker2D
-		spawn_id = "SafeRespawn" if marker != null else ""
+	var placed := marker != null
 	if marker != null:
 		player.global_position = marker.global_position
-		player.velocity = Vector2.ZERO
+	elif not spawn_id.is_empty() and spawn_id == GameState.checkpoint_id and GameState.checkpoint_position != Vector2.ZERO and (GameState.checkpoint_scene == scene_file_path or GameState.checkpoint_scene.is_empty()):
+		player.global_position = GameState.checkpoint_position
+		placed = true
+	elif not spawn_id.is_empty():
+		for child in find_children("*", "", true, false):
+			if child is CheckpointShrine and (child as CheckpointShrine).checkpoint_id == spawn_id:
+				var shrine := child as CheckpointShrine
+				player.global_position = shrine.global_position + shrine.respawn_offset
+				placed = true
+				break
+	if not placed:
+		marker = find_child("SafeRespawn", true, false) as Marker2D
+		spawn_id = "SafeRespawn" if marker != null else ""
+		if marker != null:
+			player.global_position = marker.global_position
+	player.velocity = Vector2.ZERO
 	player.reset_physics_interpolation()
 	# Remember the room-entry point (or SafeRespawn fallback) for death respawns.
 	SceneTransition.entry_spawn_id = spawn_id

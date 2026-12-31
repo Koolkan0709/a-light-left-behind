@@ -9,6 +9,10 @@ const DEATH_FADE_SECONDS := 0.22
 
 var next_spawn_id := ""
 var entry_spawn_id := ""
+## True once gameplay was entered through travel_to/reload; direct F6 runs stay false.
+var scene_entered_via_transition := false
+## Set by the title screen Arena shortcut so test/boss scenes unlock all abilities.
+var shortcut_unlock_all := false
 
 var _busy := false
 var _fade_layer: CanvasLayer
@@ -71,6 +75,7 @@ func travel_to(target_scene: String, spawn_id: String, player: Node) -> bool:
 	if _busy:
 		return false
 	_busy = true
+	scene_entered_via_transition = true
 	cancel_hitstop()
 	if is_instance_valid(player) and player.has_method("begin_transition"):
 		player.call("begin_transition")
@@ -105,14 +110,30 @@ func request_respawn(respawn_delay: float) -> void:
 	await _wait_real(maxf(respawn_delay, 0.0))
 	await _fade_to(1.0, DEATH_FADE_SECONDS)
 	restore_full_stats()
-	next_spawn_id = entry_spawn_id
 	var tree := get_tree()
 	if tree == null:
 		_busy = false
 		return
-	var err := tree.reload_current_scene()
+	var retry_scene := ""
+	next_spawn_id = entry_spawn_id
+	var current := tree.current_scene
+	if current != null and bool(current.get("retry_at_checkpoint")):
+		var target_scene := str(current.get("retry_target_scene"))
+		if not target_scene.is_empty() and ResourceLoader.exists(target_scene):
+			retry_scene = target_scene
+			next_spawn_id = str(current.get("retry_target_spawn_id"))
+		else:
+			var checkpoint_scene := GameState.checkpoint_scene
+			if not checkpoint_scene.is_empty() and ResourceLoader.exists(checkpoint_scene):
+				retry_scene = checkpoint_scene
+				next_spawn_id = GameState.checkpoint_id
+	var err := OK
+	if retry_scene.is_empty():
+		err = tree.reload_current_scene()
+	else:
+		err = tree.change_scene_to_file(retry_scene)
 	if err != OK:
-		push_error("SceneTransition: reload_current_scene() failed with %d" % err)
+		push_error("SceneTransition: retry scene load failed with %d" % err)
 		_finish_failed_transition()
 		_busy = false
 		return

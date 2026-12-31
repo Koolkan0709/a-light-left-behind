@@ -3,10 +3,10 @@ extends EnemyBase
 
 ## The Guardian - mechanics-only boss prototype.
 ## Slumped and silent until the player approaches. Its local state clock runs
-## slowed and stepped (BossPacing; never Engine.time_scale). At <= 50% HP it
-## surges once to smooth 60 fps for one untelegraphed lethal dark-power strike
-## (Blessing Break caps it at 1 HP), then phase 2 adds faster combos, a floor
-## shockwave sweep and an exhaustion punish window after the combo finisher.
+## slowed and stepped at ~4 fps with strong tremor and flashing chains
+## (BossPacing; never Engine.time_scale). Phase 2 starts at 30 HP with faster
+## combos; at 21 HP it surges once per attempt into an arena-wide, undodgeable
+## dark-power strike that leaves the player at 1 HP without killing.
 
 enum State {
 	DORMANT,
@@ -59,7 +59,7 @@ const BODY_HALF_HEIGHT := 129.0
 @export var lunge_range := 380.0
 
 @export_group("Surge (Locked Beat)")
-@export_range(0.1, 0.9) var surge_trigger_ratio := 0.5
+@export var surge_trigger_hp := 21
 @export var surge_snap_time := 0.1
 @export var surge_time := 0.22
 @export var surge_speed := 900.0
@@ -67,8 +67,12 @@ const BODY_HALF_HEIGHT := 129.0
 @export var surge_knockback := 560.0
 @export var surge_lift := -260.0
 @export var surge_recover_time := 0.9
+@export var surge_aura_color := Color(0.28, 0.06, 0.38, 0.55)
+@export var chain_flash_color := Color(1.0, 0.62, 0.95, 0.95)
+@export var chain_dim_color := Color(0.25, 0.08, 0.32, 0.55)
 
 @export_group("Phase 2")
+@export var phase2_hp := 30
 @export var phase2_tempo_multiplier := 1.5
 @export var shockwave_telegraph_time := 0.45
 @export var shockwave_cast_time := 0.18
@@ -106,11 +110,15 @@ signal defeated
 @onready var _attack_shape: CollisionShape2D = $AttackHitbox/CollisionShape2D
 @onready var _attack_visual: Node2D = $AttackHitbox/Visual
 @onready var _attack_rect: ColorRect = $AttackHitbox/Visual/ColorRect
+@onready var _surge_aura: ColorRect = get_node_or_null("SurgeAura") as ColorRect
+@onready var _chains: Node2D = get_node_or_null("Visual/Chains") as Node2D
 
 var _state := State.DORMANT
 var _phase := 0
 var _surged := false
 var _surge_pending := false
+var _surge_hit_applied := false
+var _chain_rects: Array[ColorRect] = []
 var _state_timer := 0.0
 var _think_timer := 0.0
 var _facing := -1.0
@@ -132,6 +140,10 @@ func _ready() -> void:
 	_facing = signf(start_facing) if not is_zero_approx(start_facing) else -1.0
 	if _attack_shape.shape != null:
 		_attack_shape.shape = _attack_shape.shape.duplicate()
+	if _chains != null:
+		for child in _chains.get_children():
+			if child is ColorRect:
+				_chain_rects.append(child as ColorRect)
 	_enter_dormant()
 
 func _physics_process(delta: float) -> void:
@@ -185,6 +197,14 @@ func take_damage(amount: int, knockback_x: float, is_heavy := false) -> bool:
 	var final_amount := amount
 	if _state == State.EXHAUSTED:
 		final_amount += exhausted_damage_bonus
+	if _surge_enabled() and not _surged:
+		var floor_hp := surge_trigger_hp if hp > surge_trigger_hp else 1
+		if hp - final_amount < floor_hp:
+			final_amount = maxi(hp - floor_hp, 0)
+	if final_amount <= 0:
+		if not _surged and hp <= surge_trigger_hp:
+			_update_phase_after_damage()
+		return false
 	var applied := super.take_damage(final_amount, knockback_x, is_heavy)
 	if applied and not _dead:
 		_update_phase_after_damage()
@@ -197,6 +217,10 @@ func _die() -> void:
 	_cancel_attack()
 	if _title_bar != null:
 		_title_bar.visible = false
+	if _surge_aura != null:
+		_surge_aura.visible = false
+	if _chains != null:
+		_chains.visible = false
 	if _visual != null:
 		_visual.set_flash(false)
 		_visual.set_tint(Color.WHITE)
@@ -223,12 +247,21 @@ func _enter_dormant() -> void:
 	_phase = 0
 	_surged = false
 	_surge_pending = false
+	_surge_hit_applied = false
+	_surge_stage = 0
+	_surge_anim = 0.0
 	_combo_step = -1
 	_last_attack = 0
 	_state_timer = 0.0
 	_think_timer = 0.0
 	velocity.x = 0.0
 	_cancel_attack()
+	if _pacing != null:
+		_pacing.reset()
+	if _surge_aura != null:
+		_surge_aura.visible = false
+	if _chains != null:
+		_chains.visible = false
 	if _title_bar != null:
 		_title_bar.visible = false
 	_face_visual()
@@ -354,8 +387,12 @@ func _tick_awakening(delta: float) -> void:
 	if _state_timer <= 0.0:
 		if _visual != null:
 			_visual.set_tint(Color.WHITE)
-		_phase = 1
-		phase_changed.emit(1)
+		if _phase < 1:
+			_phase = 1
+			phase_changed.emit(1)
+		if _phase < 2 and hp <= phase2_hp:
+			_phase = 2
+			phase_changed.emit(2)
 		if _surge_pending:
 			_surge_pending = false
 			_begin_surge()
@@ -558,6 +595,7 @@ func _tick_exhausted(delta: float) -> void:
 
 func _begin_surge() -> void:
 	_surged = true
+	_surge_hit_applied = false
 	_combo_step = -1
 	_state = State.SURGE
 	_surge_stage = 0
@@ -572,6 +610,9 @@ func _begin_surge() -> void:
 	_set_pose(_target_pose_scale, _target_pose_offset)
 	if _visual != null:
 		_visual.set_tint(surge_tint)
+	if _surge_aura != null:
+		_surge_aura.visible = true
+		_surge_aura.color = surge_aura_color
 	if _pacing != null:
 		_pacing.reset()
 	VfxHelper.hit_spark(_vfx_parent(), global_position, surge_tint, true)
@@ -581,6 +622,9 @@ func _begin_surge() -> void:
 func _tick_surge(delta: float) -> void:
 	_apply_gravity(delta)
 	_surge_anim += delta
+	if _surge_aura != null:
+		var aura_pulse := 0.5 + 0.5 * sin(_surge_anim * 26.0)
+		_surge_aura.color = Color(surge_aura_color.r, surge_aura_color.g, surge_aura_color.b, surge_aura_color.a * (0.65 + 0.35 * aura_pulse))
 	if _surge_stage == 0:
 		velocity.x = 0.0
 		move_and_slide()
@@ -603,7 +647,9 @@ func _tick_surge(delta: float) -> void:
 	else:
 		velocity.x = _facing * surge_speed
 		move_and_slide()
-		_tick_attack_hit(surge_damage, surge_knockback, surge_lift, true)
+		if not _surge_hit_applied:
+			_surge_hit_applied = true
+			_apply_surge_hit()
 		var wobble := sin(_surge_anim * 42.0) * 0.025
 		_target_pose_scale = Vector2(1.26 + wobble, 0.9 - wobble * 0.6)
 		_target_pose_offset = Vector2.ZERO
@@ -615,34 +661,46 @@ func _end_surge() -> void:
 	_cancel_attack()
 	velocity.x = 0.0
 	_surge_stage = 0
-	_phase = 2
+	_surge_hit_applied = false
+	if _surge_aura != null:
+		_surge_aura.visible = false
+	if _phase < 2:
+		_phase = 2
+		phase_changed.emit(2)
 	if _pacing != null:
 		_pacing.reset()
-	phase_changed.emit(2)
 	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(0.85, 0.8, 0.95, 1.0), false)
 	_start_recover(surge_recover_time, RecoverNext.IDLE)
 
 # --- Phase logic --------------------------------------------------------------
 
 func _update_phase_after_damage() -> void:
-	if _dead or _phase < 1 or _phase >= 2 or _surged:
+	if _dead:
 		return
-	if hp > int(ceil(float(max_hp) * surge_trigger_ratio)):
-		return
-	if _pacing == null or not _pacing.surge_enabled:
-		_surged = true
+	if _state != State.AWAKENING and _phase < 2 and hp <= phase2_hp:
 		_phase = 2
 		phase_changed.emit(2)
+	if _surged or hp > surge_trigger_hp:
+		return
+	if not _surge_enabled():
+		_surged = true
+		if _phase < 2:
+			_phase = 2
+			phase_changed.emit(2)
 		return
 	if _state == State.AWAKENING:
 		_surge_pending = true
 		return
-	_begin_surge()
+	if _state != State.SURGE:
+		_begin_surge()
 
 # --- Shared helpers -----------------------------------------------------------
 
 func _slump_scale() -> Vector2:
 	return Vector2(1.08, 0.6)
+
+func _surge_enabled() -> bool:
+	return _pacing == null or _pacing.surge_enabled
 
 func _is_suppressed() -> bool:
 	return _state != State.DORMANT and _state != State.DEAD and _state != State.AWAKENING and _state != State.SURGE
@@ -674,12 +732,31 @@ func _update_visual_motion(delta: float, suppressed: bool, surging: bool) -> voi
 	var pose_offset := _target_pose_offset
 	if suppressed and not surging:
 		_visual_frame += 1
-		var step := 1.0 / maxf(_pacing.visual_fps_step if _pacing != null else 8.0, 1.0)
+		var step := 1.0 / maxf(_pacing.visual_fps_step if _pacing != null else 4.0, 1.0)
 		var flicker := sin(float(_visual_frame) * 2.3) * 0.02
 		pose_scale = Vector2(pose_scale.x - flicker, pose_scale.y + flicker * 1.4)
 		if _pacing != null:
 			pose_offset += _pacing.tremor_offset(step, suppressed, surging)
 	_visual.set_pose(pose_scale, pose_offset)
+	_update_chain_visual(_state != State.DORMANT and _state != State.DEAD, surging)
+
+func _update_chain_visual(active: bool, surging: bool) -> void:
+	if _chains == null:
+		return
+	_chains.visible = active
+	if not active:
+		return
+	var flash_on := (int(_surge_anim * 28.0) % 2 == 0) if surging else (_visual_frame % 2 == 0)
+	var chain_color := chain_flash_color if flash_on else chain_dim_color
+	for rect in _chain_rects:
+		if is_instance_valid(rect):
+			rect.color = chain_color
+
+func _apply_surge_hit() -> void:
+	if not _valid_player():
+		return
+	if _player.has_method("apply_surge"):
+		_player.call("apply_surge", Vector2(_facing * surge_knockback, surge_lift))
 
 func _valid_player() -> bool:
 	return _player != null and is_instance_valid(_player) and _player.is_alive()

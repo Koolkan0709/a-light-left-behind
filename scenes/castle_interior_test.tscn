@@ -19,6 +19,7 @@
 [node name="CastleInteriorTest" instance=ExtResource("1_r1")]
 limit_right = 5280
 limit_bottom = 168
+standalone_unlock_all = true
 
 [node name="Bg" parent="." index="0"]
 offset_right = 5280.0
@@ -34,7 +35,6 @@ position = Vector2(180, -42)
 
 [node name="Player" parent="." index="4"]
 position = Vector2(180, -42)
-unlock_all_for_test = true
 
 [node name="ToCastleGate" parent="." instance=ExtResource("15_r15")]
 
