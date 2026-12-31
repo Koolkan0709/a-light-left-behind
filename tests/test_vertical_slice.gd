@@ -697,7 +697,7 @@ func _run() -> void:
 	_check(boss._title_bar is CanvasLayer and not boss._title_bar.visible, "boss title bar starts hidden")
 	_check(boss._state == BossPrototype.State.DORMANT and boss._visual.scale.y < 0.8, "boss starts slumped and dormant")
 	var pacing: BossPacing = boss.get_node("Pacing") as BossPacing
-	_check(is_equal_approx(pacing.visual_fps_step, 4.0) and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes ~4 fps stepping knobs")
+	_check(is_equal_approx(pacing.visual_fps_step, 6.0) and is_equal_approx(pacing.attack_tempo_scale, 0.5) and pacing.surge_enabled, "pacing helper exposes ~6 fps stepping knobs")
 	_check(pacing.tremor_amplitude >= 12.0 and boss._chains != null and boss._chain_rects.size() >= 3, "boss has strong tremor and chain visuals")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "boss setup never touches Engine.time_scale")
 	for i in 3:
@@ -853,6 +853,7 @@ func _run() -> void:
 
 	await _run_phase_e_checks(p)
 	await _run_phase_f_checks(p)
+	await _run_phase_h_checks(p)
 	await _run_phase_g_checks(p)
 
 	# Dark-power surge never kills, even without Blessing (kept last).
@@ -880,6 +881,7 @@ func _run_phase_e_checks(p: Player) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveManager.save_path + ".corrupt"))
 
 	GameState.reset_defaults()
+	GameState.has_climbing_gear = false
 	GameState.has_blessing = true
 	GameState.brother_weapon_1 = true
 	GameState.brother_weapon_2 = true
@@ -893,6 +895,11 @@ func _run_phase_e_checks(p: Player) -> void:
 	GameState.audio_master = 100.0
 	_check(SaveManager.load_game(), "SaveManager loads a valid save")
 	_check(GameState.has_blessing and GameState.brother_weapon_1 and GameState.brother_weapon_2, "save round-trip restores abilities")
+	_check(not GameState.has_climbing_gear, "save round-trip restores climbing gear state")
+	var legacy_save: Dictionary = GameState.to_dict()
+	var legacy_abilities: Dictionary = legacy_save["abilities"]
+	legacy_abilities.erase("climbing_gear")
+	_check(GameState.from_dict(legacy_save) and GameState.has_climbing_gear, "older saves without climbing gear keep wall jump available")
 	_check(GameState.is_channel_active("gate_e"), "save round-trip restores solved gates")
 	_check(GameState.max_hp == 8, "save round-trip restores max HP")
 	_check(is_equal_approx(GameState.audio_master, 42.0) and is_equal_approx(GameState.screen_shake, 35.0), "save round-trip restores settings")
@@ -1116,6 +1123,7 @@ func _run_phase_f_checks(p: Player) -> void:
 		base.free()
 
 	var rooms := {
+		"res://scenes/world/brother_house.tscn": "BrotherHouse",
 		"res://scenes/world/town_start.tscn": "TownStart",
 		"res://scenes/world/road_to_castle.tscn": "RoadToCastle",
 		"res://scenes/world/monk_journey.tscn": "MonkJourney",
@@ -1139,6 +1147,7 @@ func _run_phase_f_checks(p: Player) -> void:
 
 	# Bidirectional doorway graph: every doorway target resolves to a real scene + spawn marker.
 	var edges := [
+		["res://scenes/world/brother_house.tscn", "res://scenes/world/town_start.tscn", "FromHouse"],
 		["res://scenes/world/town_start.tscn", "res://scenes/world/road_to_castle.tscn", "FromTown"],
 		["res://scenes/world/road_to_castle.tscn", "res://scenes/world/town_start.tscn", "FromRoad"],
 		["res://scenes/world/road_to_castle.tscn", "res://scenes/world/monk_journey.tscn", "FromRoad"],
@@ -1336,6 +1345,275 @@ func _run_phase_f_checks(p: Player) -> void:
 	SceneTransition.shortcut_unlock_all = saved_shortcut
 	await get_tree().process_frame
 
+func _run_phase_h_checks(p: Player) -> void:
+	# --- Phase H: Part 6 Step 1 (house opening, death zones, Gloamwing, 6 fps boss) ---
+	GameState.reset_defaults()
+	SceneTransition.restore_full_stats()
+	SceneTransition.cancel_hitstop()
+	Input.action_release("interact")
+	Input.action_release("crouch")
+	p.set_physics_process(true)
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._cancel_attack(true)
+	p._cancel_roll_if_active()
+	p._cancel_dash_if_active()
+	p._clear_buffers()
+	p._set_hp(p.max_hp)
+	p.global_position = Vector2(-350, -42)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Safe ledge tracking ignores moving and crumbling platforms.
+	_check(p._has_safe_position and p._last_safe_position.distance_to(Vector2(-350, -42)) < 2.0, "solid ground records the last safe ledge")
+	var static_safe := p._last_safe_position
+	var mover: MovingPlatform = load("res://scenes/world/moving_platform.tscn").instantiate()
+	mover.autostart = false
+	mover.position = Vector2(-350, -300)
+	add_child(mover)
+	await get_tree().physics_frame
+	p.global_position = Vector2(-350, -356)
+	p.velocity = Vector2.ZERO
+	var platform_guard := 0
+	while not p.is_on_floor() and platform_guard < 30:
+		await get_tree().physics_frame
+		platform_guard += 1
+	_check(p.is_on_floor() and p._last_safe_position.distance_to(static_safe) < 2.0, "moving platform never becomes the safe ledge")
+	mover.queue_free()
+	await get_tree().process_frame
+
+	var crumble: CrumblingPlatform = load("res://scenes/world/crumbling_platform.tscn").instantiate()
+	crumble.position = Vector2(-350, -300)
+	add_child(crumble)
+	crumble.set_physics_process(false)
+	await get_tree().physics_frame
+	p.global_position = Vector2(-350, -356)
+	p.velocity = Vector2.ZERO
+	platform_guard = 0
+	while not p.is_on_floor() and platform_guard < 30:
+		await get_tree().physics_frame
+		platform_guard += 1
+	_check(p.is_on_floor() and p._last_safe_position.distance_to(static_safe) < 2.0, "crumbling platform never becomes the safe ledge")
+	crumble.queue_free()
+	await get_tree().process_frame
+
+	p.global_position = Vector2(-350, -42)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(p._last_safe_position.distance_to(Vector2(-350, -42)) < 2.0, "returning to solid ground refreshes the safe ledge")
+
+	# Death zone costs 1 HP and teleports back to the last safe ledge.
+	p._last_safe_position = Vector2(-350, -42)
+	p._has_safe_position = true
+	p._set_hp(4)
+	var death_zone: Area2D = load("res://scenes/world/death_zone.tscn").instantiate()
+	death_zone.position = Vector2(-200, -10)
+	add_child(death_zone)
+	await get_tree().process_frame
+	_check(death_zone.collision_mask == 2 and death_zone.get_node_or_null("Spikes") is Polygon2D and death_zone.get_node_or_null("Void") is ColorRect, "death zone is a visible player-layer pit hazard")
+	p.global_position = Vector2(-200, -42)
+	p.velocity = Vector2.ZERO
+	p.set_physics_process(false)
+	for i in 5:
+		await get_tree().physics_frame
+	p.set_physics_process(true)
+	var teleport_guard := 0
+	while SceneTransition.is_busy() and teleport_guard < 400:
+		await get_tree().process_frame
+		teleport_guard += 1
+	_check(p.hp == 3 and not p._is_dead, "death zone costs exactly 1 HP")
+	_check(p.global_position.distance_to(Vector2(-350, -42)) < 2.0, "death zone returns player to the last safe ledge")
+	death_zone.queue_free()
+	await get_tree().process_frame
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p.global_position = Vector2(-350, -42)
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+
+	# At 0 HP a death-zone fall is a normal death (respawn requested).
+	var dead_player: Player = load("res://scenes/player.tscn").instantiate()
+	dead_player.respawn_delay = 3600.0
+	add_child(dead_player)
+	dead_player.global_position = Vector2(-450, -42)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	dead_player._last_safe_position = Vector2(-450, -42)
+	dead_player._has_safe_position = true
+	dead_player._set_hp(1)
+	dead_player.apply_death_zone_fall()
+	_check(dead_player.hp == 0 and dead_player._is_dead and SceneTransition.is_busy(), "death zone at 0 HP triggers normal death respawn")
+	SceneTransition._busy = false
+	SceneTransition.cancel_hitstop()
+	dead_player.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# Gloamwing: hover -> telegraph -> swoop, contact damage, heavy stagger only, pogo, rest respawn.
+	var gw: Gloamwing = load("res://scenes/gloamwing.tscn").instantiate()
+	gw.hover_delay = 5.0
+	gw.position = Vector2(-350, -240)
+	add_child(gw)
+	gw.get_node("VisibleOnScreenEnabler2D").queue_free()
+	gw.process_mode = Node.PROCESS_MODE_PAUSABLE
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(gw.collision_layer == 4 and gw.collision_mask == 1 and gw.contact_damage > 0 and gw.get_node_or_null("ContactHitbox") is Area2D, "gloamwing layers and contact hitbox")
+	_check(gw.respawn_on_rest and gw.respawn_delay <= 0.0 and gw.find_children("*", "ProgressBar", true, false).is_empty(), "gloamwing rest-respawns and has no HP bar")
+	var hover_start := gw.global_position
+	for i in 12:
+		await get_tree().physics_frame
+	_check(gw._state == Gloamwing.State.HOVER and gw.global_position.distance_to(hover_start) > 0.2, "gloamwing hovers around its perch")
+	gw._enter_telegraph()
+	await get_tree().physics_frame
+	_check(gw._state == Gloamwing.State.TELEGRAPH and gw._visual.scale.y < 0.95 and is_equal_approx(gw._visual.modulate.r, gw.telegraph_tint.r), "gloamwing telegraphs with compressed tinted pose")
+	gw._enter_swoop()
+	_check(gw._state == Gloamwing.State.SWOOP and is_equal_approx(gw.velocity.length(), gw.swoop_speed) and gw.velocity.normalized().dot(gw._swoop_dir.normalized()) > 0.99, "gloamwing swoops along its telegraphed direction")
+	gw.set_physics_process(false)
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
+	var p_hp_before_contact := p.hp
+	p.global_position = gw.global_position
+	p.velocity = Vector2.ZERO
+	for i in 5:
+		await get_tree().physics_frame
+	gw._tick_contact_damage()
+	_check(p.hp == p_hp_before_contact - gw.contact_damage, "gloamwing contact damages the player")
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
+	p.velocity = Vector2.ZERO
+	gw._enter_hover()
+	gw.velocity = Vector2.ZERO
+	var gw_hp := gw.hp
+	_check(gw.take_damage(1, 400.0, false) and gw._state == Gloamwing.State.HOVER and is_zero_approx(gw.velocity.x), "light attack does not stagger gliding enemy")
+	_check(gw.take_damage(1, 400.0, true) and gw._state == Gloamwing.State.STAGGER and gw.velocity.x > 0.0 and gw.velocity.y < 0.0, "heavy attack staggers gliding enemy")
+	_check(gw.hp == gw_hp - 2, "gloamwing took both hits")
+	SceneTransition.cancel_hitstop()
+
+	# Down-air pogo bounces off the flyer and resets the air dash.
+	GameState.brother_weapon_1 = true
+	p.refresh_unlocks()
+	gw.global_position = Vector2(-350, -150)
+	gw.velocity = Vector2.ZERO
+	gw._enter_hover()
+	await get_tree().physics_frame
+	p.global_position = Vector2(-350, -213)
+	p.velocity = Vector2.ZERO
+	p._cancel_attack(true)
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p._air_dashes_left = 0
+	Input.action_press("crouch")
+	p._buffer_light = 0.2
+	var pogo_hit := false
+	for i in 40:
+		await get_tree().physics_frame
+		if p.velocity.y <= p.pogo_bounce_velocity * 0.5:
+			pogo_hit = true
+			break
+	Input.action_release("crouch")
+	_check(pogo_hit and gw.hp == gw_hp - 3, "down-air pogo bounces off gloamwing and damages it")
+	_check(p._air_dashes_left == p.air_dashes_per_airtime, "pogo on gloamwing resets air dash")
+	SceneTransition.cancel_hitstop()
+	p._cancel_attack(true)
+	p._clear_buffers()
+
+	# Killing it leaves it dead until a shrine rest brings it back at its perch.
+	gw.take_damage(99, 0.0, true)
+	_check(gw.is_dead() and gw._state == Gloamwing.State.DEAD and not gw._visual.visible, "gloamwing dies and hides")
+	var original_save_path: String = SaveManager.save_path
+	SaveManager.save_path = "user://test_vertical_slice_p6_save.json"
+	SaveManager.delete_save()
+	var rest_shrine: CheckpointShrine = load("res://scenes/world/checkpoint_shrine.tscn").instantiate()
+	rest_shrine.checkpoint_id = "P6Rest"
+	add_child(rest_shrine)
+	await get_tree().process_frame
+	rest_shrine._try_activate(p)
+	_check(not gw.is_dead() and gw.hp == gw.max_hp and gw._state == Gloamwing.State.HOVER and gw._visual.visible and gw.global_position.distance_to(gw._spawn_position) < 1.0, "shrine rest respawns gloamwing at its perch")
+	rest_shrine.queue_free()
+	SaveManager.delete_save()
+	SaveManager.save_path = original_save_path
+	gw.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# New Game house opening: letter + armory gear gate the front door and wall jump.
+	GameState.reset_to_new_game()
+	var house: Node = load("res://scenes/world/brother_house.tscn").instantiate()
+	add_child(house)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var house_player := house.get_node("Player") as Player
+	var house_door := house.get_node("Door") as Area2D
+	var house_logic := house.get_node("HouseLogic")
+	_check(house_player != null and house_player.global_position.distance_to(Vector2(220, -42)) < 2.0, "house spawns the player inside")
+	_check(bool(house_door.get("locked")) and not GameState.has_climbing_gear and not house_player.has_wall_jump, "house starts with door locked, gear missing and wall jump locked")
+	_check(house.get_node("GearIcon").visible and not house.get_node("TextLayer/Panel").visible, "house gear icon shows and letter panel starts hidden")
+	house_player.global_position = Vector2(1560, -42)
+	house_player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(not SceneTransition.is_busy(), "locked house door does not travel")
+	house_player.global_position = Vector2(1450, -42)
+	house_player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("interact")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("interact")
+	await get_tree().physics_frame
+	_check(house.get_node("LetterSpot").overlaps_body(house_player) and house.get_node("TextLayer/Panel").visible, "E reads the letter under the door and opens the text panel")
+	_check(bool(house_door.get("locked")) and bool(house_logic.get("_letter_read")), "letter alone does not open the door")
+	house_player.global_position = Vector2(440, -42)
+	house_player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("interact")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("interact")
+	await get_tree().physics_frame
+	_check(GameState.has_climbing_gear and GameState.has_ability("climbing_gear") and house_player.has_wall_jump, "E takes climbing gear and unlocks wall jump")
+	_check(not bool(house_door.get("locked")) and not house.get_node("DoorSeal").visible and not house.get_node("GearIcon").visible, "letter + gear unlock the house door and hide the gear")
+	_check(not house.get_node("TextLayer/Panel").visible, "letter panel closes after leaving the letter spot")
+	house.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# After town: road room actually contains a death-zone pit and the flying enemy.
+	var road: Node = _load_unadded("res://scenes/world/road_to_castle.tscn")
+	_check(road != null and road.get_node_or_null("PitDeathZone") is Area2D and road.get_node_or_null("Gloamwing") is Gloamwing, "road_to_castle places a death zone and gloamwing")
+	if road != null:
+		road.free()
+
+	Input.action_release("interact")
+	Input.action_release("crouch")
+	GameState.reset_defaults()
+	GameState.brother_weapon_1 = false
+	p.set_physics_process(true)
+	p.refresh_unlocks()
+	p.is_invulnerable = false
+	p._hurt_invuln_timer = 0.0
+	p._hurt_stun_timer = 0.0
+	p._set_hp(p.max_hp)
+	p.global_position = Vector2(-350, -42)
+	p.velocity = Vector2.ZERO
+	SceneTransition.restore_full_stats()
+	SceneTransition.cancel_hitstop()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
 func _run_phase_g_checks(p: Player) -> void:
 	# --- Phase G: AudioManager hooks, settings buses and locked invariants ---
 	GameState.reset_defaults()
@@ -1370,7 +1648,7 @@ func _run_phase_g_checks(p: Player) -> void:
 	_check(not p.has_double_jump, "player has_double_jump stays false")
 	_check(not GameState.unlock_ability("double_jump"), "GameState rejects double jump unlocks")
 	_check(not GameState.ABILITY_NAMES.has("double_jump"), "double jump is not an ability pickup option")
-	for enemy_script in ["res://scripts/enemy_base.gd", "res://scripts/dummy_enemy.gd", "res://scripts/patrol_enemy.gd", "res://scripts/cinder_stalker.gd", "res://scripts/pallid_cantor.gd", "res://scripts/iron_penitent.gd", "res://scripts/boss_prototype.gd"]:
+	for enemy_script in ["res://scripts/enemy_base.gd", "res://scripts/dummy_enemy.gd", "res://scripts/patrol_enemy.gd", "res://scripts/cinder_stalker.gd", "res://scripts/pallid_cantor.gd", "res://scripts/iron_penitent.gd", "res://scripts/gloamwing.gd", "res://scripts/boss_prototype.gd"]:
 		var src_script: Script = load(enemy_script)
 		var code: String = src_script.source_code if src_script != null else ""
 		_check(not code.contains("hp_bar_size") and not code.contains("hp_bar_offset") and not code.contains("func _draw"), "no floating HP bar drawing in %s" % enemy_script)
@@ -1381,7 +1659,7 @@ func _run_phase_g_checks(p: Player) -> void:
 	_check(bool(ProjectSettings.get_setting("physics/common/physics_interpolation")), "physics interpolation is enabled")
 	var title_script: Script = load("res://scripts/title_screen.gd")
 	var title_constants: Dictionary = title_script.get_script_constant_map() if title_script != null else {}
-	_check(String(title_constants.get("START_SCENE", "")) == "res://scenes/world/town_start.tscn", "New Game starts at town_start.tscn")
+	_check(String(title_constants.get("START_SCENE", "")) == "res://scenes/world/brother_house.tscn", "New Game starts at brother_house.tscn")
 	_check(p.camera.zoom.is_equal_approx(Vector2(1.5, 1.5)), "player Camera2D zoom is (1.5, 1.5)")
 	for action_name in ["move_left", "move_right", "jump", "crouch", "light_attack", "heavy_attack", "dash", "roll", "interact", "pause"]:
 		_check(InputMap.has_action(action_name), "InputMap has action: %s" % action_name)
@@ -1400,6 +1678,7 @@ func _run_phase_g_checks(p: Player) -> void:
 		showcase.free()
 	# No dummy enemies in playable rooms (dummy_enemy.tscn stays available for tests).
 	var playable_rooms: Array[String] = [
+		"res://scenes/world/brother_house.tscn",
 		"res://scenes/world/town_start.tscn",
 		"res://scenes/world/road_to_castle.tscn",
 		"res://scenes/world/monk_journey.tscn",

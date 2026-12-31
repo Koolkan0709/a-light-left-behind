@@ -9,7 +9,7 @@ signal ability_unlocked(ability: String)
 signal channel_changed(channel: String, active: bool)
 
 const SAVE_VERSION := 1
-const ABILITY_NAMES: Array[String] = ["dash", "roll", "blessing", "brother_weapon_1", "brother_weapon_2"]
+const ABILITY_NAMES: Array[String] = ["dash", "roll", "blessing", "brother_weapon_1", "brother_weapon_2", "climbing_gear"]
 
 var has_dash := true
 var has_roll := true
@@ -17,6 +17,8 @@ var has_blessing := false
 # Double jump is cut from this part; the key is intentionally absent from ABILITY_NAMES.
 var brother_weapon_1 := false
 var brother_weapon_2 := false
+## Unlocks wall slide and wall jump (taken from the house armory in the opening).
+var has_climbing_gear := true
 
 ## Persistent solved puzzle channels (gate ids).
 var solved_gates: Dictionary = {}
@@ -39,6 +41,7 @@ func reset_to_new_game() -> void:
 	has_blessing = false
 	brother_weapon_1 = false
 	brother_weapon_2 = false
+	has_climbing_gear = false
 	solved_gates.clear()
 	_live_channels.clear()
 	checkpoint_id = ""
@@ -53,6 +56,7 @@ func reset_defaults() -> void:
 	has_blessing = false
 	brother_weapon_1 = false
 	brother_weapon_2 = false
+	has_climbing_gear = true
 	solved_gates.clear()
 	_live_channels.clear()
 	checkpoint_id = ""
@@ -86,6 +90,10 @@ func unlock_ability(ability: String) -> bool:
 			if brother_weapon_2:
 				return false
 			brother_weapon_2 = true
+		"climbing_gear":
+			if has_climbing_gear:
+				return false
+			has_climbing_gear = true
 	ability_unlocked.emit(ability)
 	return true
 
@@ -101,6 +109,8 @@ func has_ability(ability: String) -> bool:
 			return brother_weapon_1
 		"brother_weapon_2":
 			return brother_weapon_2
+		"climbing_gear":
+			return has_climbing_gear
 	return false
 
 ## Blessing is never permanently consumed; individual player lives spend their
@@ -150,6 +160,7 @@ func to_dict() -> Dictionary:
 			"blessing": has_blessing,
 			"brother_weapon_1": brother_weapon_1,
 			"brother_weapon_2": brother_weapon_2,
+			"climbing_gear": has_climbing_gear,
 		},
 		"solved_gates": solved_gates.duplicate(),
 		"max_hp": max_hp,
@@ -172,6 +183,8 @@ func from_dict(data: Dictionary) -> bool:
 		has_blessing = bool(ab.get("blessing", false))
 		brother_weapon_1 = bool(ab.get("brother_weapon_1", false))
 		brother_weapon_2 = bool(ab.get("brother_weapon_2", false))
+		# Older saves predate climbing gear; keep wall jump available for them.
+		has_climbing_gear = bool(ab.get("climbing_gear", true))
 	var gates: Variant = data.get("solved_gates", {})
 	solved_gates = gates.duplicate() if gates is Dictionary else {}
 	_live_channels.clear()

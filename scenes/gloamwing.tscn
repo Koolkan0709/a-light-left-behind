@@ -1,0 +1,61 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/base_enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/gloamwing.gd" id="2_script"]
+
+[sub_resource type="RectangleShape2D" id="Shape_body"]
+size = Vector2(44, 36)
+
+[sub_resource type="RectangleShape2D" id="Shape_contact"]
+size = Vector2(44, 36)
+
+[node name="Gloamwing" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+max_hp = 4
+knockback_multiplier = 1.0
+contact_damage = 1
+contact_knockback = 480.0
+contact_lift = -300.0
+flash_duration = 0.08
+knockback_friction = 2200.0
+respawn_delay = 0.0
+respawn_on_rest = true
+
+[node name="Visual" parent="."]
+base_color = Color(0.56, 0.68, 0.64, 1)
+stand_rect_size = Vector2(44, 30)
+stand_rect_pos = Vector2(-22, -15)
+
+[node name="ColorRect" parent="Visual"]
+offset_left = -22.0
+offset_top = -15.0
+offset_right = 22.0
+offset_bottom = 15.0
+color = Color(0.56, 0.68, 0.64, 1)
+
+[node name="WingLeft" type="ColorRect" parent="Visual"]
+offset_left = -48.0
+offset_top = -22.0
+offset_right = -22.0
+offset_bottom = 14.0
+color = Color(0.4, 0.52, 0.5, 1)
+
+[node name="WingRight" type="ColorRect" parent="Visual"]
+offset_left = 22.0
+offset_top = -22.0
+offset_right = 48.0
+offset_bottom = 14.0
+color = Color(0.4, 0.52, 0.5, 1)
+
+[node name="Eye" type="ColorRect" parent="Visual"]
+offset_left = -6.0
+offset_top = -7.0
+offset_right = 6.0
+offset_bottom = 1.0
+color = Color(1.0, 0.86, 0.45, 1)
+
+[node name="CollisionShape2D" parent="."]
+shape = SubResource("Shape_body")
+
+[node name="CollisionShape2D" parent="ContactHitbox"]
+shape = SubResource("Shape_contact")

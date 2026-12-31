@@ -43,7 +43,7 @@ enum AttackDir { HORIZONTAL, DOWN }
 @export var has_double_jump := false
 
 @export_group("Wall Slide & Wall Jump")
-## Overridable per test scene; GameState refresh never clobbers this flag.
+## Driven by GameState.has_climbing_gear (armory pickup) in refresh_unlocks().
 @export var has_wall_jump := false
 @export var wall_slide_max_speed := 180.0
 @export var wall_jump_velocity := Vector2(620.0, -980.0)
@@ -91,6 +91,9 @@ enum AttackDir { HORIZONTAL, DOWN }
 
 @export_group("Vitals")
 @export var max_hp := 6
+
+@export_group("Death Zones")
+@export var death_zone_damage := 1
 
 @export_group("Damage & Knockback")
 @export var hurt_invulnerability := 0.65
@@ -177,6 +180,8 @@ var _hurt_stun_timer := 0.0
 var _hurt_flash_timer := 0.0
 var _is_dead := false
 var _step_dust_timer := 0.0
+var _last_safe_position := Vector2.ZERO
+var _has_safe_position := false
 
 func _ready() -> void:
 	add_to_group("player")
@@ -212,16 +217,21 @@ func refresh_unlocks() -> void:
 		has_blessing = true
 		has_weapon = true
 		has_heavy = true
+		has_wall_jump = true
 	else:
 		has_dash = GameState.has_dash
 		has_roll = GameState.has_roll
 		has_blessing = GameState.has_blessing
 		has_weapon = GameState.brother_weapon_1
 		has_heavy = GameState.brother_weapon_2
+		has_wall_jump = GameState.has_climbing_gear
 	has_double_jump = false
 
 func _physics_process(delta: float) -> void:
 	_tick_status_timers(delta)
+
+	if not _is_dead and not SceneTransition.is_busy() and is_on_floor():
+		_track_safe_ledge()
 
 	if _is_dead:
 		_tick_dead(delta)
@@ -694,6 +704,49 @@ func _trigger_blessing_break(knockback: Vector2) -> void:
 	if had_blessing:
 		blessing_broken.emit()
 	_update_visual_state()
+
+## Death-zone fall: bypasses i-frames and Blessing, costs HP, then returns to the
+## last stable ledge. At 0 HP it falls through to normal death and shrine respawn.
+func apply_death_zone_fall() -> void:
+	if _is_dead or SceneTransition.is_busy():
+		return
+	_cancel_attack(true)
+	_cancel_roll_if_active()
+	_cancel_dash_if_active()
+	_reset_wall_state()
+	_clear_buffers()
+	_set_low_hitbox(false)
+	_hurt_stun_timer = 0.0
+	velocity = Vector2.ZERO
+	AudioManager.play_sfx("hurt", 0.05)
+	camera.add_trauma(hurt_shake)
+	_set_hp(hp - death_zone_damage)
+	if hp <= 0:
+		_die()
+		return
+	_hurt_invuln_timer = 0.0
+	_update_visual_state()
+	if _has_safe_position:
+		SceneTransition.teleport_player(self, _last_safe_position)
+	else:
+		_die()
+
+## Stable ground only: moving and crumbling platforms never become the return point.
+func _track_safe_ledge() -> void:
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return
+	var exclude: Array[RID] = [get_rid()]
+	var from := global_position + Vector2(0.0, stand_size.y * 0.5 - 2.0)
+	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 16.0), 1, exclude)
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider: Variant = hit.get("collider")
+	if collider is CrumblingPlatform or collider is MovingPlatform:
+		return
+	_last_safe_position = global_position
+	_has_safe_position = true
 
 func heal(amount: int) -> void:
 	if _is_dead or amount <= 0 or healing_disabled:

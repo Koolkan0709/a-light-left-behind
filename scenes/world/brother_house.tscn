@@ -1,0 +1,269 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/room_setup.gd" id="1_room"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/doorway.tscn" id="3_door"]
+[ext_resource type="Script" path="res://scripts/house_opening.gd" id="4_house"]
+
+[sub_resource type="RectangleShape2D" id="Rect_floor"]
+size = Vector2(1700, 40)
+
+[sub_resource type="RectangleShape2D" id="Rect_wall"]
+size = Vector2(40, 640)
+
+[sub_resource type="RectangleShape2D" id="Rect_letter"]
+size = Vector2(160, 140)
+
+[sub_resource type="RectangleShape2D" id="Rect_armory"]
+size = Vector2(180, 260)
+
+[node name="BrotherHouse" type="Node2D"]
+script = ExtResource("1_room")
+limit_left = 0
+limit_top = -640
+limit_right = 1600
+limit_bottom = 0
+
+[node name="Bg" type="ColorRect" parent="."]
+z_index = -10
+offset_left = -60.0
+offset_top = -700.0
+offset_right = 1680.0
+offset_bottom = 120.0
+mouse_filter = 2
+color = Color(0.09, 0.08, 0.11, 1)
+
+[node name="FloorVisual" type="ColorRect" parent="."]
+offset_left = -50.0
+offset_top = 0.0
+offset_right = 1650.0
+offset_bottom = 60.0
+mouse_filter = 2
+color = Color(0.24, 0.2, 0.17, 1)
+
+[node name="CeilingVisual" type="ColorRect" parent="."]
+offset_left = -60.0
+offset_top = -640.0
+offset_right = 1680.0
+offset_bottom = -600.0
+mouse_filter = 2
+color = Color(0.15, 0.13, 0.14, 1)
+
+[node name="LeftWallVisual" type="ColorRect" parent="."]
+offset_left = -60.0
+offset_top = -640.0
+offset_right = -20.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.18, 0.15, 0.14, 1)
+
+[node name="RightWallVisual" type="ColorRect" parent="."]
+offset_left = 1630.0
+offset_top = -640.0
+offset_right = 1670.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.18, 0.15, 0.14, 1)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(800, 20)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("Rect_floor")
+
+[node name="Ceiling" type="StaticBody2D" parent="."]
+position = Vector2(800, -620)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ceiling"]
+shape = SubResource("Rect_floor")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-40, -320)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("Rect_wall")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1650, -320)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("Rect_wall")
+
+[node name="ArmoryRack" type="ColorRect" parent="."]
+offset_left = 372.0
+offset_top = -214.0
+offset_right = 508.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.18, 0.15, 0.13, 1)
+
+[node name="RackInner" type="ColorRect" parent="."]
+offset_left = 388.0
+offset_top = -196.0
+offset_right = 492.0
+offset_bottom = -12.0
+mouse_filter = 2
+color = Color(0.1, 0.09, 0.1, 1)
+
+[node name="GearIcon" type="Node2D" parent="."]
+position = Vector2(440, -150)
+
+[node name="Strap" type="ColorRect" parent="GearIcon"]
+offset_left = -28.0
+offset_top = -40.0
+offset_right = 28.0
+offset_bottom = -32.0
+mouse_filter = 2
+color = Color(0.55, 0.42, 0.28, 1)
+
+[node name="Coil" type="ColorRect" parent="GearIcon"]
+offset_left = -22.0
+offset_top = -32.0
+offset_right = 22.0
+offset_bottom = -4.0
+mouse_filter = 2
+color = Color(0.78, 0.66, 0.42, 1)
+
+[node name="Hook" type="ColorRect" parent="GearIcon"]
+offset_left = 10.0
+offset_top = -4.0
+offset_right = 18.0
+offset_bottom = 26.0
+mouse_filter = 2
+color = Color(0.75, 0.78, 0.82, 1)
+
+[node name="ArmoryLabel" type="Label" parent="."]
+offset_left = 360.0
+offset_top = -290.0
+offset_right = 520.0
+offset_bottom = -260.0
+theme_override_colors/font_color = Color(0.85, 0.8, 0.7, 1)
+theme_override_font_sizes/font_size = 20
+text = "ARMORY"
+horizontal_alignment = 1
+
+[node name="ArmorySpot" type="Area2D" parent="."]
+position = Vector2(440, -120)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArmorySpot"]
+shape = SubResource("Rect_armory")
+
+[node name="DoorFrame" type="ColorRect" parent="."]
+offset_left = 1516.0
+offset_top = -190.0
+offset_right = 1604.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.16, 0.12, 0.1, 1)
+
+[node name="DoorSlab" type="ColorRect" parent="."]
+offset_left = 1524.0
+offset_top = -180.0
+offset_right = 1596.0
+offset_bottom = -4.0
+mouse_filter = 2
+color = Color(0.34, 0.24, 0.17, 1)
+
+[node name="Letter" type="ColorRect" parent="."]
+offset_left = 1458.0
+offset_top = -6.0
+offset_right = 1510.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.9, 0.85, 0.68, 1)
+
+[node name="LetterLabel" type="Label" parent="."]
+offset_left = 1380.0
+offset_top = -160.0
+offset_right = 1520.0
+offset_bottom = -130.0
+theme_override_colors/font_color = Color(0.85, 0.8, 0.7, 1)
+theme_override_font_sizes/font_size = 20
+text = "LETTER"
+horizontal_alignment = 1
+
+[node name="LetterSpot" type="Area2D" parent="."]
+position = Vector2(1450, -60)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LetterSpot"]
+shape = SubResource("Rect_letter")
+
+[node name="DoorSeal" type="ColorRect" parent="."]
+z_index = 2
+offset_left = 1516.0
+offset_top = -190.0
+offset_right = 1604.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.4, 0.12, 0.14, 1)
+
+[node name="Door" parent="." instance=ExtResource("3_door")]
+position = Vector2(1560, -70)
+target_scene = "res://scenes/world/town_start.tscn"
+target_spawn_id = "FromHouse"
+locked = true
+
+[node name="SafeRespawn" type="Marker2D" parent="."]
+position = Vector2(220, -42)
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(220, -42)
+
+[node name="PromptLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="PromptLabel" type="Label" parent="PromptLayer"]
+offset_left = 460.0
+offset_top = 960.0
+offset_right = 1460.0
+offset_bottom = 1004.0
+theme_override_colors/font_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="TextLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="Panel" type="ColorRect" parent="TextLayer"]
+visible = false
+offset_left = 320.0
+offset_top = 540.0
+offset_right = 1600.0
+offset_bottom = 960.0
+mouse_filter = 2
+color = Color(0.055, 0.055, 0.075, 0.94)
+
+[node name="Header" type="Label" parent="TextLayer/Panel"]
+offset_left = 32.0
+offset_top = 20.0
+offset_right = 1248.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_font_sizes/font_size = 18
+text = "A LETTER FROM YOUR BROTHER"
+
+[node name="LetterLabel" type="Label" parent="TextLayer/Panel"]
+offset_left = 32.0
+offset_top = 60.0
+offset_right = 1248.0
+offset_bottom = 396.0
+theme_override_colors/font_color = Color(0.92, 0.88, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="HouseLogic" type="Node" parent="."]
+script = ExtResource("4_house")

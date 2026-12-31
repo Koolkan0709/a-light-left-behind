@@ -3,7 +3,7 @@ extends EnemyBase
 
 ## The Guardian - mechanics-only boss prototype.
 ## Slumped and silent until the player approaches. Its local state clock runs
-## slowed and stepped at ~4 fps with strong tremor and flashing chains
+## slowed and stepped at ~6 fps with strong tremor and flashing chains
 ## (BossPacing; never Engine.time_scale). Phase 2 starts at 30 HP with faster
 ## combos; at 21 HP it surges once per attempt into an arena-wide, undodgeable
 ## dark-power strike that leaves the player at 1 HP without killing.
@@ -732,7 +732,7 @@ func _update_visual_motion(delta: float, suppressed: bool, surging: bool) -> voi
 	var pose_offset := _target_pose_offset
 	if suppressed and not surging:
 		_visual_frame += 1
-		var step := 1.0 / maxf(_pacing.visual_fps_step if _pacing != null else 4.0, 1.0)
+		var step := 1.0 / maxf(_pacing.visual_fps_step if _pacing != null else 6.0, 1.0)
 		var flicker := sin(float(_visual_frame) * 2.3) * 0.02
 		pose_scale = Vector2(pose_scale.x - flicker, pose_scale.y + flicker * 1.4)
 		if _pacing != null:

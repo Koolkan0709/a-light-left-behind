@@ -72,6 +72,9 @@ func _try_activate(body: Node2D) -> void:
 	if saved:
 		AudioManager.play_sfx("checkpoint")
 		Toast.show_toast(_vfx_parent(), "Saved")
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if bool(enemy.get("respawn_on_rest")) and enemy.has_method("respawn_for_rest"):
+			enemy.call("respawn_for_rest")
 	activated.emit(checkpoint_id)
 
 func _apply_visual() -> void:

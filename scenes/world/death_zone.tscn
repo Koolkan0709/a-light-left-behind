@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/death_zone.gd" id="1_zone"]
+
+[sub_resource type="RectangleShape2D" id="Rect_zone"]
+size = Vector2(192, 200)
+
+[node name="DeathZone" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("1_zone")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 100)
+shape = SubResource("Rect_zone")
+
+[node name="Void" type="ColorRect" parent="."]
+offset_left = -96.0
+offset_top = 0.0
+offset_right = 96.0
+offset_bottom = 200.0
+mouse_filter = 2
+color = Color(0.06, 0.02, 0.05, 1)
+
+[node name="Glow" type="ColorRect" parent="."]
+offset_left = -96.0
+offset_top = 0.0
+offset_right = 96.0
+offset_bottom = 18.0
+mouse_filter = 2
+color = Color(0.3, 0.05, 0.1, 0.55)
+
+[node name="Spikes" type="Polygon2D" parent="."]
+color = Color(0.78, 0.2, 0.26, 1)
+polygon = PackedVector2Array(-96, 0, -84, -22, -72, 0, -60, -22, -48, 0, -36, -22, -24, 0, -12, -22, 0, 0, 12, -22, 24, 0, 36, -22, 48, 0, 60, -22, 72, 0, 84, -22, 96, 0)

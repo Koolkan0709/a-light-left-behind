@@ -164,7 +164,7 @@ color = Color(1, 0.52, 0.3, 0.65)
 
 [node name="Pacing" type="Node" parent="."]
 script = ExtResource("3_pacing")
-visual_fps_step = 4.0
+visual_fps_step = 6.0
 tremor_amplitude = 18.0
 tremor_frequency = 34.0
 

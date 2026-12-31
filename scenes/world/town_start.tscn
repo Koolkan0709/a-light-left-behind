@@ -33,6 +33,9 @@ target_spawn_id = "FromTown"
 [node name="FromRoad" type="Marker2D" parent="."]
 position = Vector2(3120, -42)
 
+[node name="FromHouse" type="Marker2D" parent="."]
+position = Vector2(180, -42)
+
 [node name="TownLabel" type="Label" parent="."]
 offset_left = 700.0
 offset_top = -190.0
@@ -49,4 +52,4 @@ offset_right = 1160.0
 offset_bottom = -110.0
 theme_override_colors/font_color = Color(0.62, 0.62, 0.72, 1)
 theme_override_font_sizes/font_size = 18
-text = "An anonymous call points toward the castle."
+text = "Your brother's letter points toward the fallen kingdom's castle."

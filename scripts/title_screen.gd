@@ -1,10 +1,10 @@
 extends Control
 
 ## Minimalist title flow: Continue (when a save exists), New Game, Arena
-## Shortcut, Settings and Quit. Main scene; New Game starts at town_start.
+## Shortcut, Settings and Quit. Main scene; New Game starts in the brother's house.
 
 const ARENA_SCENE := "res://scenes/boss_arena_test.tscn"
-const START_SCENE := "res://scenes/world/town_start.tscn"
+const START_SCENE := "res://scenes/world/brother_house.tscn"
 
 @onready var _continue_button: Button = $Center/Panel/ContinueButton
 @onready var _new_game_button: Button = $Center/Panel/NewGameButton

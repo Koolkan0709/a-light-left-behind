@@ -5,7 +5,7 @@ extends Area2D
 ## weapon placeholder flags; double jump is cut and always rejected. Hides
 ## itself when the ability is already owned.
 
-@export_enum("dash", "roll", "blessing", "brother_weapon_1", "brother_weapon_2") var ability: String = "dash"
+@export_enum("dash", "roll", "blessing", "brother_weapon_1", "brother_weapon_2", "climbing_gear") var ability: String = "dash"
 @export var color := Color(0.45, 0.85, 0.95, 1.0)
 @export var bob_height := 5.0
 @export var bob_speed := 3.0
@@ -68,6 +68,8 @@ func _label_text() -> String:
 			return "Brother's Weapon I"
 		"brother_weapon_2":
 			return "Brother's Weapon II"
+		"climbing_gear":
+			return "Climbing Gear — Wall Slide & Wall Jump"
 	return ""
 
 func _vfx_parent() -> Node:

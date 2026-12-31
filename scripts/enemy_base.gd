@@ -25,6 +25,8 @@ extends CharacterBody2D
 @export_group("Respawn")
 ## 0 = stays dead until the room reloads; >0 = respawns at spawn point after delay.
 @export var respawn_delay := 0.0
+## Resting at a shrine also brings this enemy back at its spawn (used by flyers).
+@export var respawn_on_rest := false
 
 signal hp_changed(current: int, maximum: int)
 signal died
@@ -129,6 +131,10 @@ func _die() -> void:
 	died.emit()
 	if respawn_delay > 0.0:
 		_respawn_timer = respawn_delay
+
+func respawn_for_rest() -> void:
+	if _dead:
+		_respawn()
 
 func _respawn() -> void:
 	_dead = false

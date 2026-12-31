@@ -6,7 +6,7 @@ extends Node
 ## poses at visual_fps_step while suppressed, and releases to smooth 60 fps
 ## during the surge beat.
 
-@export var visual_fps_step := 4.0
+@export var visual_fps_step := 6.0
 @export var attack_tempo_scale := 0.5
 @export var surge_enabled := true
 @export var tremor_amplitude := 18.0
