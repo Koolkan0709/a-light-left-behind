@@ -125,6 +125,7 @@ func _die_and_wait(expected_scene: String) -> Player:
 
 func _run() -> void:
 	await _test_title_resets_health()
+	await _test_arena_shortcut_save_isolation()
 	await _test_quit_keeps_health()
 	await _test_every_doorway()
 	await _test_checkpoint_respawns()
@@ -176,6 +177,37 @@ func _test_title_resets_health() -> void:
 			p.is_invulnerable = true
 	SaveManager.delete_save()
 	SceneTransition.shortcut_unlock_all = false
+
+## Arena Shortcut is a sandbox: its shrines must not overwrite or create the real save.
+func _test_arena_shortcut_save_isolation() -> void:
+	_new_run()
+	await _goto(MONK, "FromRoad")
+	GameState.checkpoint_scene = MONK
+	GameState.checkpoint_id = "MonkMid"
+	GameState.checkpoint_position = Vector2(1810.0, -3802.0)
+	GameState.current_hp = 4
+	GameState.mark_fight_cleared("sandbox::real_fight")
+	_check(SaveManager.save_game(), "a real save exists before the Arena shortcut")
+	var before := FileAccess.get_file_as_string(TEST_SAVE)
+	await _goto(TITLE)
+	_scene().call("_on_arena_pressed")
+	_check(await _wait_real(func() -> bool: return _settled_in(ARENA)), "Arena shortcut reaches the arena")
+	_check(SceneTransition.shortcut_unlock_all, "Arena shortcut marks the run as a sandbox")
+	await _frames(3)
+	var np := await _die_and_wait(INTERIOR)
+	if np == null:
+		return
+	var shrine := _scene().get_node("CastleShrine") as CheckpointShrine
+	np.is_invulnerable = true
+	np.global_position = shrine.global_position + Vector2(0.0, -42.0)
+	np.velocity = Vector2.ZERO
+	await _frames(12)
+	_check(FileAccess.get_file_as_string(TEST_SAVE) == before, "the Arena shortcut does not overwrite the real save at a shrine")
+	_check(GameState.checkpoint_id == "MonkMid", "the Arena shortcut does not replace the real checkpoint")
+	SaveManager.delete_save()
+	GameState.checkpoint_id = ""
+	_check(not SaveManager.save_checkpoint(INTERIOR, "CastleInterior", Vector2.ZERO), "the Arena shortcut refuses checkpoint saves")
+	_check(not FileAccess.file_exists(TEST_SAVE), "the Arena shortcut never creates a save file")
 
 ## Damage taken after the last checkpoint must survive quitting to the title.
 func _test_quit_keeps_health() -> void:

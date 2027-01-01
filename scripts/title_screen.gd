@@ -16,6 +16,7 @@ const START_SCENE := "res://scenes/world/brother_house.tscn"
 
 func _ready() -> void:
 	get_tree().paused = false
+	SceneTransition.shortcut_unlock_all = false
 	AudioManager.play_music("title")
 	_continue_button.disabled = not SaveManager.has_save()
 	_continue_button.pressed.connect(_on_continue_pressed)
