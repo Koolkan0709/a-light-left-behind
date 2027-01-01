@@ -133,6 +133,7 @@ func _run() -> void:
 	await _test_death_zone()
 	await _test_pit_edge()
 	await _test_traps()
+	await _test_attack_recoil()
 	await _test_settings()
 	_test_monk_boundaries()
 
@@ -223,6 +224,66 @@ func _test_pit_edge() -> void:
 		p = _player()
 		_check(p.hp == p.max_hp - 1, "%s pit edge costs exactly 1 HP (hp %d)" % [side[0], p.hp])
 		_check(p.is_on_floor() and (p.global_position.x < 1032.0 or p.global_position.x > 1272.0), "%s pit edge returns the player clear of the spikes (x %d)" % [side[0], int(p.global_position.x)])
+
+## A landed sideways hit pushes the player back a little without breaking the combo.
+func _test_attack_recoil() -> void:
+	_new_run()
+	var room := await _goto("res://scenes/world/monk_sanctum.tscn")
+	var floor_body := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(1600.0, 40.0)
+	shape.shape = rect
+	floor_body.add_child(shape)
+	room.add_child(floor_body)
+	floor_body.global_position = Vector2(900.0, -2980.0)
+	var p := _player()
+	p.is_invulnerable = true
+	var start := Vector2(900.0, -3042.0)
+	var damage := {}
+	for distance in [70.0, 95.0, 110.0, 120.0]:
+		for recoil in [0.0, 220.0]:
+			var dummy := await _recoil_stage(room, p, start, distance, recoil)
+			# Standing still: three swings, nothing closes the gap recoil opens.
+			for i in 90:
+				if p._combo_index < 2:
+					p._buffer_light = p.attack_buffer_time
+				await get_tree().physics_frame
+				if p._combo_index == 2 and p._attack_state == Player.AttackState.NONE:
+					break
+			damage["%d/%d" % [int(distance), int(recoil)]] = 50 - dummy.hp
+			dummy.free()
+	_notes.append("recoil_combo_damage=%s" % [damage])
+	_check(damage["70/220"] == 4 and damage["95/220"] == 4, "a full combo still lands at normal range (%s)" % [damage])
+	# Holding toward the target, the hit holds the player back for a moment.
+	var moved: Array[float] = []
+	for recoil in [0.0, 220.0]:
+		var dummy := await _recoil_stage(room, p, start, 90.0, recoil)
+		var before := p.global_position.x
+		Input.action_press("move_right")
+		p._buffer_light = p.attack_buffer_time
+		await _frames(12)
+		Input.action_release("move_right")
+		moved.append(p.global_position.x - before)
+		dummy.free()
+	_notes.append("recoil_x_after_hit=%s" % [moved])
+	_check(moved[1] < moved[0] - 15.0, "recoil holds the player back (%s)" % [moved])
+	p.light_recoil_speed = 220.0
+
+func _recoil_stage(room: Node, p: Player, start: Vector2, distance: float, recoil: float) -> EnemyBase:
+	await _frames(30)
+	p.light_recoil_speed = recoil
+	p._cancel_attack(true)
+	p._light_cooldown_timer = 0.0
+	p.global_position = start
+	p.velocity = Vector2.ZERO
+	p._facing = 1.0
+	var dummy := (load("res://scenes/dummy_enemy.tscn") as PackedScene).instantiate() as EnemyBase
+	dummy.max_hp = 50
+	room.add_child(dummy)
+	dummy.global_position = start + Vector2(distance, 0.0)
+	await _frames(10)
+	return dummy
 
 # --- Doorways -----------------------------------------------------------------
 

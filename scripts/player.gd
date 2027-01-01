@@ -80,6 +80,13 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 @export var heavy_hitstop := 0.07
 @export var heavy_shake := 0.24
 
+@export_group("Attack Recoil")
+## Push back on the player when a sideways hit lands (ground or air). 0 turns it off.
+@export var light_recoil_speed := 220.0
+@export var light_recoil_time := 0.08
+@export var heavy_recoil_speed := 300.0
+@export var heavy_recoil_time := 0.09
+
 @export_group("Air Attacks & Pogo")
 @export var air_down_attack_enabled := true
 @export var air_attack_damage := 1
@@ -173,6 +180,8 @@ var _attack_color := Color.WHITE
 var _attack_is_heavy := false
 var _attack_reach := 54.0
 var _attack_lunge := 0.0
+var _recoil_timer := 0.0
+var _recoil_velocity := 0.0
 var _combo_index := -1
 var _combo_window_timer := 0.0
 var _hit_bodies: Array[Node2D] = []
@@ -385,7 +394,11 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= jump_cut
 
 	# Horizontal control (crouch slow, wall-jump lock, attack locks: windup brakes, active keeps lunge)
-	if _roll_timer <= 0.0:
+	if _recoil_timer > 0.0 and _roll_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
+		# Recoil briefly wins over a held direction.
+		_recoil_timer = maxf(_recoil_timer - delta, 0.0)
+		velocity.x = _recoil_velocity if _recoil_timer > 0.0 else 0.0
+	elif _roll_timer <= 0.0:
 		if _attack_state == AttackState.WINDUP:
 			velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
 		elif _attack_state == AttackState.ACTIVE:
@@ -565,6 +578,7 @@ func _enter_attack_none() -> void:
 		_combo_window_timer = 0.0
 
 func _cancel_attack(reset_combo := true) -> void:
+	_recoil_timer = 0.0
 	if reset_combo:
 		_combo_index = -1
 		_combo_window_timer = 0.0
@@ -636,6 +650,17 @@ func _on_attack_landed(body: Node2D) -> void:
 	camera.add_trauma(_attack_shake)
 	if _attack_dir == AttackDir.DOWN and _attack_kind == AttackKind.LIGHT:
 		_do_pogo(body)
+	elif _attack_dir == AttackDir.HORIZONTAL:
+		_start_recoil()
+
+func _start_recoil() -> void:
+	var push := heavy_recoil_speed if _attack_is_heavy else light_recoil_speed
+	var time := heavy_recoil_time if _attack_is_heavy else light_recoil_time
+	if push <= 0.0 or time <= 0.0:
+		return
+	_recoil_velocity = -_attack_facing * push
+	_recoil_timer = time
+	velocity.x = _recoil_velocity
 
 func _do_pogo(body: Node2D) -> void:
 	if body != null and is_instance_valid(body) and body.has_method("on_pogo"):
