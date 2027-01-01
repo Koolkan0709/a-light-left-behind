@@ -95,6 +95,8 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 
 @export_group("Death Zones")
 @export var death_zone_damage := 1
+## How clear of a pit's spikes the body must be before a spot counts as safe.
+@export var safe_ledge_margin := 24.0
 
 @export_group("Damage & Knockback")
 @export var hurt_invulnerability := 0.65
@@ -762,6 +764,12 @@ func _track_safe_ledge() -> void:
 	var collider: Variant = hit.get("collider")
 	if collider is CrumblingPlatform or collider is MovingPlatform:
 		return
+	# Half over a pit's edge is still grounded, but returning there would put the
+	# player straight back on the spikes.
+	var footprint := Rect2(global_position - stand_size * 0.5, stand_size).grow(safe_ledge_margin)
+	for zone in get_tree().get_nodes_in_group("death_zones"):
+		if zone.overlaps_rect(footprint):
+			return
 	_last_safe_position = global_position
 	_has_safe_position = true
 

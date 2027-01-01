@@ -131,6 +131,7 @@ func _run() -> void:
 	await _test_locked_fights()
 	await _test_boss_retry()
 	await _test_death_zone()
+	await _test_pit_edge()
 	await _test_traps()
 	await _test_settings()
 	_test_monk_boundaries()
@@ -201,6 +202,27 @@ func _test_quit_keeps_health() -> void:
 	GameState.reset_defaults()
 	_check(SaveManager.load_game() and GameState.current_hp in [-1, 6], "a death is saved as full health")
 	SaveManager.delete_save()
+
+## Walking off a ledge into spikes must cost 1 HP once, not loop until death.
+func _test_pit_edge() -> void:
+	for side in [["left", Vector2(1040.0, -42.0), "move_right"], ["right", Vector2(1264.0, -42.0), "move_left"]]:
+		_new_run()
+		await _goto("res://scenes/world/road_to_castle.tscn")
+		var gw := _scene().get_node_or_null("Gloamwing")
+		if gw != null:
+			gw.free()
+		var p := _player()
+		# Stand with part of the body hanging over the edge, then walk in.
+		p.global_position = side[1]
+		p.velocity = Vector2.ZERO
+		await _frames(6)
+		Input.action_press(side[2])
+		await _frames(20)
+		Input.action_release(side[2])
+		await _pause_real(4.0)
+		p = _player()
+		_check(p.hp == p.max_hp - 1, "%s pit edge costs exactly 1 HP (hp %d)" % [side[0], p.hp])
+		_check(p.is_on_floor() and (p.global_position.x < 1032.0 or p.global_position.x > 1272.0), "%s pit edge returns the player clear of the spikes (x %d)" % [side[0], int(p.global_position.x)])
 
 # --- Doorways -----------------------------------------------------------------
 
