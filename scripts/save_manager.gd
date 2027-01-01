@@ -1,8 +1,9 @@
 extends Node
 
 ## Atomic JSON save/load around GameState. Saves are refused while a transition
-## is running or the player is dead, so checkpoints never capture half-finished
-## state. Corrupt files are quarantined instead of crashing the load.
+## is running, the player is dead or a sandbox shortcut is active, so
+## checkpoints never capture half-finished or sandbox state. Corrupt files are
+## quarantined instead of crashing the load.
 ##
 ## Settings (volumes, screen shake) live in their own small file so they are
 ## kept the moment they change and are in force from the title screen onward.
@@ -44,7 +45,7 @@ func has_save() -> bool:
 	return FileAccess.file_exists(save_path)
 
 func can_save() -> bool:
-	if SceneTransition.is_busy():
+	if SceneTransition.is_busy() or SceneTransition.shortcut_unlock_all:
 		return false
 	var tree := get_tree()
 	if tree != null:
@@ -61,6 +62,8 @@ func save_game() -> bool:
 ## Writes only the health into an existing save, as soon as it changes, so closing
 ## the game cannot undo damage. Checkpoint and progress stay as last saved.
 func save_hp() -> bool:
+	if SceneTransition.shortcut_unlock_all:
+		return false
 	# Test runs must never touch the player's own save slot.
 	if save_path == DEFAULT_SAVE_PATH and _is_test_run():
 		return false
@@ -78,7 +81,7 @@ func load_game() -> bool:
 	var data: Variant = _read_json(save_path)
 	_applying_settings = true
 	var ok := data is Dictionary and GameState.from_dict(data as Dictionary)
-	if ok and FileAccess.file_exists(settings_path):
+	if ok and (_settings_autosave or settings_path != DEFAULT_SETTINGS_PATH) and FileAccess.file_exists(settings_path):
 		# The settings file is newer than the copy inside the save slot.
 		_apply_settings_file()
 	_applying_settings = false
