@@ -186,7 +186,6 @@ const AIR_WATCHDOG := 3.0
 @export var surge_snap_time := 0.35
 @export var surge_wait_time := 2.0
 @export var surge_invuln_time := 2.0
-@export var surge_damage := 99
 @export var surge_knockback := 560.0
 @export var surge_lift := -260.0
 @export var surge_recover_time := 0.9

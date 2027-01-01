@@ -240,11 +240,11 @@ func _run() -> void:
 	await get_tree().physics_frame
 	_check(p.is_on_floor(), "phase B player grounded")
 	_check(not p.has_double_jump and not GameState.unlock_ability("double_jump"), "double jump is cut and cannot be unlocked")
-	_check(p.has_dash and p.has_roll and not p.has_blessing, "dash/roll default unlocked, blessing locked")
+	_check(p.has_dash and p.has_roll and not GameState.has_blessing, "dash/roll default unlocked, blessing story flag unset")
 	_check(not p.has_weapon and not p.has_heavy, "new player starts with fists")
 	p.unlock_all_for_test = true
 	p.refresh_unlocks()
-	_check(p.has_weapon and p.has_heavy and p.has_dash and p.has_roll and p.has_blessing and not p.has_double_jump, "test unlock override enables all abilities except double jump")
+	_check(p.has_weapon and p.has_heavy and p.has_dash and p.has_roll and not p.has_double_jump, "test unlock override enables all abilities except double jump")
 	p.unlock_all_for_test = false
 	p.refresh_unlocks()
 	GameState.brother_weapon_1 = true
@@ -330,20 +330,20 @@ func _run() -> void:
 	p.is_invulnerable = false
 	p._set_hp(p.max_hp)
 	p._dash_timer = 0.18
-	_check(p.take_damage(1, Vector2.ZERO, false, false) and p.hp == p.max_hp - 1, "dash does not dodge ranged or weapon attacks")
+	_check(p.take_damage(1, Vector2.ZERO, false) and p.hp == p.max_hp - 1, "dash does not dodge ranged or weapon attacks")
 	p._dash_timer = 0.0
 	p._hurt_invuln_timer = 0.0
 	p._hurt_stun_timer = 0.0
 	p._set_hp(p.max_hp)
 	p._dash_timer = 0.18
-	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through dash")
+	_check(p.take_damage(1, Vector2.ZERO, true) and p.hp == p.max_hp - 1, "contact damage hits through dash")
 	p._dash_timer = 0.0
 	p._hurt_invuln_timer = 0.0
 	p._hurt_stun_timer = 0.0
 	p._set_hp(p.max_hp)
 	p._roll_timer = 0.26
-	_check(not p.take_damage(1, Vector2.ZERO, false, false), "roll dodges ranged and weapon attacks")
-	_check(p.take_damage(1, Vector2.ZERO, false, true) and p.hp == p.max_hp - 1, "contact damage hits through roll")
+	_check(not p.take_damage(1, Vector2.ZERO, false), "roll dodges ranged and weapon attacks")
+	_check(p.take_damage(1, Vector2.ZERO, true) and p.hp == p.max_hp - 1, "contact damage hits through roll")
 	p._roll_timer = 0.0
 	p._hurt_invuln_timer = 0.0
 	p._hurt_stun_timer = 0.0
@@ -856,8 +856,6 @@ func _run() -> void:
 	p.is_invulnerable = false
 	p._hurt_invuln_timer = 0.0
 	p.velocity = Vector2.ZERO
-	p.has_blessing = true
-	GameState.has_blessing = true
 	p._set_hp(p.max_hp)
 	p.global_position = Vector2(boss.global_position.x - 150.0, -42.0)
 	await get_tree().physics_frame
@@ -872,21 +870,15 @@ func _run() -> void:
 	_check(is_equal_approx(Engine.time_scale, 1.0), "Surge never alters Engine.time_scale")
 	var surge_origin_x := boss.global_position.x
 	var surge_guard := 0
-	while p.has_blessing and surge_guard < 120:
+	while p.hp > 1 and surge_guard < 120:
 		await get_tree().physics_frame
 		surge_guard += 1
-	_check(not p.has_blessing and GameState.has_blessing, "blessed surge spends current-life Blessing without losing it permanently")
 	_check(p.hp == 1 and p.is_alive(), "dark-power surge leaves the player at 1 HP")
 	_check(p.velocity.x < 0.0, "surge knocks the player back")
 	_check(boss._dark_active and boss._surge_overlay.visible, "surge floods the room with darkness")
 	_check(boss._warnings != null and boss._warnings.visible, "surge keeps a warning layer above the darkness")
 	var hp_before_immune := p.hp
 	_check(not p.take_damage(1, Vector2.ZERO) and p.hp == hp_before_immune, "surge grants 2 seconds of immunity")
-	var fresh_player: Player = load("res://scenes/player.tscn").instantiate()
-	add_child(fresh_player)
-	_check(fresh_player.has_blessing, "respawned player receives Blessing back from GameState")
-	fresh_player.queue_free()
-	await get_tree().process_frame
 	var phase2_guard := 0
 	while boss._state != BossPrototype.State.RECOVER and phase2_guard < 360:
 		await get_tree().physics_frame
@@ -946,7 +938,6 @@ func _run() -> void:
 	boss._respawn()
 	await get_tree().physics_frame
 	_check(not boss.is_dead() and boss.hp == 60 and boss._state == BossPrototype.State.DORMANT and not boss._surged, "retry reset restores boss dormant at 60 HP")
-	var boss_surge_damage := boss.surge_damage
 	# The dormant boss would keep attacking every later test player in this shared scene.
 	boss.queue_free()
 	boss_floor.queue_free()
@@ -961,15 +952,13 @@ func _run() -> void:
 	await _run_phase_g_checks(p)
 	await _run_phase_part6_checks(p)
 
-	# Dark-power surge never kills, even without Blessing (kept last).
+	# Only the scripted surge is non-lethal; any other hit that big kills (kept last).
 	p.is_invulnerable = false
 	p._hurt_invuln_timer = 0.0
-	p.has_blessing = false
-	GameState.has_blessing = false
 	p._set_hp(p.max_hp)
-	var surge_hit: bool = p.take_damage(boss_surge_damage, Vector2(-300.0, -120.0), true)
-	_check(surge_hit and p.hp == 1 and p.is_alive(), "unblessed dark-power surge leaves 1 HP and never kills")
-	_check(not p.has_blessing and not SceneTransition.is_busy(), "unblessed surge neither grants Blessing nor requests a respawn")
+	_check(p.apply_surge(Vector2(-300.0, -120.0)) and p.hp == 1 and p.is_alive(), "surge leaves 1 HP and never kills")
+	p._hurt_invuln_timer = 0.0
+	_check(p.take_damage(99, Vector2.ZERO) and p.hp == 0 and not p.is_alive(), "ordinary damage is never softened")
 
 	if _failures.is_empty():
 		print("VERTICAL_SLICE_TESTS_PASS")
@@ -1144,10 +1133,8 @@ func _run_phase_e_checks(p: Player) -> void:
 	add_child(shrine)
 	await get_tree().process_frame
 	p._set_hp(2)
-	GameState.has_blessing = true
-	p.has_blessing = false
 	shrine._try_activate(p)
-	_check(p.hp == p.max_hp and p.has_blessing, "checkpoint shrine heals HP and restores Blessing")
+	_check(p.hp == p.max_hp, "checkpoint shrine heals HP")
 	_check(shrine.is_lit(), "checkpoint shrine lights up after activation")
 	_check(GameState.checkpoint_id == "TestShrine" and SaveManager.has_save(), "checkpoint shrine saves checkpoint")
 	shrine.queue_free()
@@ -1378,7 +1365,7 @@ func _run_phase_f_checks(p: Player) -> void:
 	add_child(arena_normal)
 	await get_tree().process_frame
 	var arena_normal_player := arena_normal.get_node("Player") as Player
-	_check(not arena_normal_player.unlock_all_for_test and not arena_normal_player.has_dash and not arena_normal_player.has_roll and not arena_normal_player.has_weapon and not arena_normal_player.has_blessing, "normal playthrough grants only picked-up abilities in boss arena")
+	_check(not arena_normal_player.unlock_all_for_test and not arena_normal_player.has_dash and not arena_normal_player.has_roll and not arena_normal_player.has_weapon, "normal playthrough grants only picked-up abilities in boss arena")
 	_check(arena_normal.get_node_or_null("CheckpointShrine") == null and bool(arena_normal.get("healing_disabled")), "boss arena has no healing shrine")
 	arena_normal_player._set_hp(2)
 	arena_normal_player.heal(5)
@@ -1395,7 +1382,7 @@ func _run_phase_f_checks(p: Player) -> void:
 	add_child(arena_direct)
 	await get_tree().process_frame
 	var arena_direct_player := arena_direct.get_node("Player") as Player
-	_check(arena_direct_player.unlock_all_for_test and arena_direct_player.has_weapon and arena_direct_player.has_heavy and arena_direct_player.has_dash and arena_direct_player.has_roll and arena_direct_player.has_blessing and not arena_direct_player.has_double_jump, "direct F6 boss arena grants all abilities except double jump")
+	_check(arena_direct_player.unlock_all_for_test and arena_direct_player.has_weapon and arena_direct_player.has_heavy and arena_direct_player.has_dash and arena_direct_player.has_roll and not arena_direct_player.has_double_jump, "direct F6 boss arena grants all abilities except double jump")
 	_check(SceneTransition.shortcut_unlock_all, "direct F6 standalone run keeps unlock-all for connected scenes")
 	arena_direct.queue_free()
 	await get_tree().process_frame
@@ -1408,7 +1395,7 @@ func _run_phase_f_checks(p: Player) -> void:
 	add_child(arena_shortcut)
 	await get_tree().process_frame
 	var arena_shortcut_player := arena_shortcut.get_node("Player") as Player
-	_check(arena_shortcut_player.unlock_all_for_test and arena_shortcut_player.has_blessing and arena_shortcut_player.has_weapon, "title Arena shortcut grants all abilities")
+	_check(arena_shortcut_player.unlock_all_for_test and arena_shortcut_player.has_weapon, "title Arena shortcut grants all abilities")
 	arena_shortcut.queue_free()
 	await get_tree().process_frame
 
@@ -1420,7 +1407,7 @@ func _run_phase_f_checks(p: Player) -> void:
 	add_child(interior_normal)
 	await get_tree().process_frame
 	var interior_normal_player := interior_normal.get_node("Player") as Player
-	_check(not interior_normal_player.unlock_all_for_test and not interior_normal_player.has_dash and not interior_normal_player.has_blessing, "normal playthrough grants only picked-up abilities in castle interior")
+	_check(not interior_normal_player.unlock_all_for_test and not interior_normal_player.has_dash, "normal playthrough grants only picked-up abilities in castle interior")
 	interior_normal.queue_free()
 	await get_tree().process_frame
 

@@ -130,8 +130,6 @@ func run_attempt(seed_value: int, reaction_time: float, max_seconds := 240.0, ag
 	if door != null:
 		door.call("set_locked", true)
 	boss._rng.seed = seed_value
-	GameState.has_blessing = true
-	player.has_blessing = true
 	player.is_invulnerable = false
 	player._hurt_invuln_timer = 0.0
 	player._hurt_stun_timer = 0.0

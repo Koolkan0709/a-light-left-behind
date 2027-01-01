@@ -32,7 +32,6 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 @export var roll_speed := 720.0
 @export var roll_duration := 0.26
 @export var roll_cooldown := 0.60
-@export var has_blessing := false
 @export var has_weapon := false
 @export var has_heavy := false
 ## Sandbox/test scenes opt in so every ability can be tried without a run.
@@ -99,7 +98,6 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 
 @export_group("Damage & Knockback")
 @export var hurt_invulnerability := 0.65
-@export var blessing_break_invulnerability := 1.0
 @export var hurt_stun_duration := 0.18
 @export var hurt_blink_interval := 0.06
 @export var knockback_friction := 2600.0
@@ -117,7 +115,6 @@ enum AttackDir { HORIZONTAL, DOWN, UP }
 
 signal hp_changed(current: int, maximum: int)
 signal died
-signal blessing_broken
 
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var visual: CharacterVisual = $Visual
@@ -213,21 +210,19 @@ func _ready() -> void:
 	_sync_facing_visuals()
 	_update_visual_state()
 	hp_changed.emit(hp, max_hp)
-	SceneTransition.store_player_stats(hp)
+	_remember_hp()
 	reset_physics_interpolation()
 
 func refresh_unlocks() -> void:
 	if unlock_all_for_test:
 		has_dash = true
 		has_roll = true
-		has_blessing = true
 		has_weapon = true
 		has_heavy = true
 		has_wall_jump = true
 	else:
 		has_dash = GameState.has_dash
 		has_roll = GameState.has_roll
-		has_blessing = GameState.has_blessing
 		has_weapon = GameState.brother_weapon_1
 		has_heavy = GameState.brother_weapon_2
 		has_wall_jump = GameState.has_climbing_gear
@@ -671,16 +666,13 @@ func is_dodge_active() -> bool:
 	# Roll i-frames only; Dash never dodges damage.
 	return _roll_timer > 0.0
 
-func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_dodge_iframes := false) -> bool:
+func take_damage(amount: int, knockback: Vector2, ignore_dodge_iframes := false) -> bool:
 	if amount <= 0 or _is_dead or SceneTransition.is_busy():
 		return false
 	if is_invulnerable or _hurt_invuln_timer > 0.0:
 		return false
 	if is_dodge_active() and not ignore_dodge_iframes:
 		return false
-	if dark_power and amount >= hp:
-		_trigger_blessing_break(knockback)
-		return true
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
@@ -705,19 +697,12 @@ func take_damage(amount: int, knockback: Vector2, dark_power := false, ignore_do
 		_update_visual_state()
 	return true
 
-## Scripted arena-wide dark surge: ignores roll/hurt i-frames, leaves 1 HP and never kills.
+## The Guardian's scripted surge, and nothing else: ignores roll/hurt i-frames,
+## always leaves exactly 1 HP and never kills.
 func apply_surge(knockback: Vector2, invuln_time := 2.0) -> bool:
 	if _is_dead or SceneTransition.is_busy():
 		return false
-	_trigger_blessing_break(knockback)
-	_hurt_invuln_timer = maxf(_hurt_invuln_timer, invuln_time)
-	return true
-
-func _trigger_blessing_break(knockback: Vector2) -> void:
-	# Spends only this life's Blessing; GameState keeps it so death/retry/shrines restore it.
-	var had_blessing := has_blessing
-	has_blessing = false
-	AudioManager.play_sfx("blessing_break" if had_blessing else "hurt", 0.05)
+	AudioManager.play_sfx("blessing_break", 0.05)
 	_cancel_attack(true)
 	_cancel_roll_if_active()
 	_cancel_dash_if_active()
@@ -725,18 +710,17 @@ func _trigger_blessing_break(knockback: Vector2) -> void:
 	_clear_buffers()
 	_set_low_hitbox(false)
 	_hurt_stun_timer = hurt_stun_duration
-	_hurt_invuln_timer = maxf(hurt_invulnerability, blessing_break_invulnerability)
+	_hurt_invuln_timer = maxf(hurt_invulnerability, invuln_time)
 	_hurt_flash_timer = maxf(hurt_flash_duration, 0.22)
 	visual.set_flash(true)
 	velocity = knockback
 	camera.add_trauma(0.65)
 	VfxHelper.hit_spark(_vfx_parent(), global_position, Color(1.0, 0.9, 0.45, 1.0), true)
 	_set_hp(1)
-	if had_blessing:
-		blessing_broken.emit()
 	_update_visual_state()
+	return true
 
-## Death-zone fall: bypasses i-frames and Blessing, costs HP, then returns to the
+## Death-zone fall: bypasses i-frames, costs HP, then returns to the
 ## last stable ledge. At 0 HP it falls through to normal death and shrine respawn.
 func apply_death_zone_fall() -> void:
 	if _is_dead or SceneTransition.is_busy():
@@ -785,10 +769,6 @@ func heal(amount: int) -> void:
 	if _is_dead or amount <= 0 or healing_disabled:
 		return
 	_set_hp(hp + amount)
-
-func restore_blessing() -> void:
-	if not _is_dead and GameState.has_blessing:
-		has_blessing = true
 
 func begin_transition() -> void:
 	if _is_dead:
@@ -882,7 +862,20 @@ func _set_hp(new_hp: int) -> void:
 		return
 	hp = clamped
 	hp_changed.emit(hp, max_hp)
+	_remember_hp()
+
+## Carries health across rooms and into the save.
+func _remember_hp() -> void:
 	SceneTransition.store_player_stats(hp)
+	# The Arena shortcut is a sandbox and must not change the real run's save.
+	if SceneTransition.shortcut_unlock_all:
+		return
+	# Dying already means a full-health respawn, so a death is saved as full.
+	var kept := hp if hp > 0 else -1
+	if kept == GameState.current_hp:
+		return
+	GameState.current_hp = kept
+	SaveManager.save_hp()
 
 func _detect_wall_dir() -> float:
 	if not is_on_wall_only():

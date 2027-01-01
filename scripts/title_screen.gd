@@ -44,8 +44,8 @@ func _on_continue_pressed() -> void:
 		_new_game_button.grab_focus()
 		return
 	SceneTransition.shortcut_unlock_all = false
-	# Health left over from an earlier run in this session must not carry over.
-	SceneTransition.restore_full_stats()
+	# Resume with the health the run was left with (-1 in older saves = full).
+	SceneTransition.store_player_stats(GameState.current_hp)
 	var scene_path := GameState.checkpoint_scene
 	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
 		scene_path = START_SCENE

@@ -125,6 +125,7 @@ func _die_and_wait(expected_scene: String) -> Player:
 
 func _run() -> void:
 	await _test_title_resets_health()
+	await _test_quit_keeps_health()
 	await _test_every_doorway()
 	await _test_checkpoint_respawns()
 	await _test_locked_fights()
@@ -148,6 +149,7 @@ func _test_title_resets_health() -> void:
 			GameState.checkpoint_scene = "res://scenes/world/monk_sanctum.tscn"
 			GameState.checkpoint_id = "MonkSanctum"
 			GameState.checkpoint_position = Vector2(2110.0, -42.0)
+			GameState.current_hp = 3
 			_check(SaveManager.save_game(), "a save can be written for the continue check")
 			target = "res://scenes/world/monk_sanctum.tscn"
 		elif mode == "arena":
@@ -165,13 +167,40 @@ func _test_title_resets_health() -> void:
 		_check(ok, "title %s reaches %s" % [mode, target.get_file()])
 		await _frames(3)
 		var p := _player()
-		_check(p != null and p.hp == p.max_hp, "title %s starts at full health (hp %d)" % [mode, p.hp if p != null else -1])
+		var expected := 3 if mode == "continue" else (p.max_hp if p != null else -1)
+		_check(p != null and p.hp == expected, "title %s starts at hp %d (hp %d)" % [mode, expected, p.hp if p != null else -1])
 		if mode == "continue" and p != null:
 			_check(p.global_position.distance_to(Vector2(2110.0, -42.0)) < 6.0, "continue places the player at the saved checkpoint")
 		if p != null:
 			p.is_invulnerable = true
 	SaveManager.delete_save()
 	SceneTransition.shortcut_unlock_all = false
+
+## Damage taken after the last checkpoint must survive quitting to the title.
+func _test_quit_keeps_health() -> void:
+	_new_run()
+	var room := "res://scenes/world/monk_sanctum.tscn"
+	await _goto(room)
+	_check(SaveManager.save_checkpoint(room, "MonkSanctum", Vector2(2110.0, -42.0)), "a checkpoint save exists")
+	var p := _player()
+	p._hurt_invuln_timer = 0.0
+	p.take_damage(4, Vector2.ZERO)
+	var left_at := p.hp
+	_check(left_at == p.max_hp - 4, "the damage lands")
+	# Leave without reaching another checkpoint, then forget everything in memory.
+	await _goto(TITLE)
+	GameState.reset_defaults()
+	SceneTransition.restore_full_stats()
+	_scene().call("_on_continue_pressed")
+	_check(await _wait_real(func() -> bool: return _settled_in(room)), "continue returns to the checkpoint room")
+	await _frames(3)
+	_check(_player().hp == left_at, "continue keeps the health left with (hp %d, want %d)" % [_player().hp, left_at])
+	# A death respawns at full, and quitting afterwards keeps it full.
+	await _die_and_wait(room)
+	await _goto(TITLE)
+	GameState.reset_defaults()
+	_check(SaveManager.load_game() and GameState.current_hp in [-1, 6], "a death is saved as full health")
+	SaveManager.delete_save()
 
 # --- Doorways -----------------------------------------------------------------
 

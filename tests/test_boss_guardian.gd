@@ -69,8 +69,6 @@ func _heal_player() -> void:
 	p._roll_cooldown_timer = 0.0
 	p._light_cooldown_timer = 0.0
 	p._set_low_hitbox(false)
-	p.has_blessing = true
-	GameState.has_blessing = true
 	p._set_hp(p.max_hp)
 	h._last_hp = p.hp
 	p.velocity = Vector2.ZERO
@@ -654,7 +652,6 @@ func _test_movement_fallbacks() -> void:
 
 func _test_surge() -> void:
 	await _stage(1000.0, 1300.0)
-	p.has_blessing = true
 	# Something already in flight must not survive into the surge.
 	boss._spawn_pillar()
 	boss._spawn_orb(boss.global_position + Vector2(0.0, -200.0))
@@ -668,7 +665,6 @@ func _test_surge() -> void:
 	_check(_hazards().is_empty() and _projectiles().is_empty(), "the surge clears everything cast before it")
 	await _until(func() -> bool: return boss._dark_active, 120)
 	_check(p.hp == 1 and p.is_alive(), "surge leaves the player at exactly 1 HP")
-	_check(not p.has_blessing and GameState.has_blessing, "surge spends this life's Blessing only")
 	_check(boss._surge_overlay.visible and boss._warnings.visible, "room goes dark with warnings drawn above it")
 	_check(not p.take_damage(1, Vector2.ZERO), "surge grants immunity")
 	await _frames(3)

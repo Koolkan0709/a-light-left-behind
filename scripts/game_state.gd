@@ -31,6 +31,8 @@ var checkpoint_id := ""
 var checkpoint_scene := ""
 var checkpoint_position := Vector2.ZERO
 var max_hp := 6
+## Health the run was left with, kept in the save so Continue cannot heal. -1 = full.
+var current_hp := -1
 
 var audio_master := 80.0
 var audio_sfx := 80.0
@@ -51,6 +53,7 @@ func reset_to_new_game() -> void:
 	checkpoint_scene = ""
 	checkpoint_position = Vector2.ZERO
 	max_hp = 6
+	current_hp = -1
 	ability_unlocked.emit("reset")
 
 func reset_defaults() -> void:
@@ -67,6 +70,7 @@ func reset_defaults() -> void:
 	checkpoint_scene = ""
 	checkpoint_position = Vector2.ZERO
 	max_hp = 6
+	current_hp = -1
 
 func mark_fight_cleared(key: String) -> void:
 	if key.is_empty():
@@ -127,11 +131,6 @@ func has_ability(ability: String) -> bool:
 			return has_climbing_gear
 	return false
 
-## Blessing is never permanently consumed; individual player lives spend their
-## local copy until death, retry or resting at a shrine restores it.
-func consume_blessing() -> bool:
-	return has_blessing
-
 func set_channel(channel: String, active: bool, persistent := false) -> void:
 	if channel.is_empty():
 		return
@@ -179,6 +178,7 @@ func to_dict() -> Dictionary:
 		"solved_gates": solved_gates.duplicate(),
 		"cleared_fights": cleared_fights.duplicate(),
 		"max_hp": max_hp,
+		"hp": current_hp,
 		"audio": {
 			"master": audio_master,
 			"sfx": audio_sfx,
@@ -213,6 +213,8 @@ func from_dict(data: Dictionary) -> bool:
 	else:
 		checkpoint_position = Vector2.ZERO
 	max_hp = maxi(1, int(data.get("max_hp", 6)))
+	# Older saves have no health stored; they continue at full.
+	current_hp = int(data.get("hp", -1))
 	var audio: Variant = data.get("audio", {})
 	if audio is Dictionary:
 		var a: Dictionary = audio

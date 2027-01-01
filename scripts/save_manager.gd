@@ -58,6 +58,20 @@ func save_game() -> bool:
 		return false
 	return _write_json(save_path, GameState.to_dict())
 
+## Writes only the health into an existing save, as soon as it changes, so closing
+## the game cannot undo damage. Checkpoint and progress stay as last saved.
+func save_hp() -> bool:
+	# Test runs must never touch the player's own save slot.
+	if save_path == DEFAULT_SAVE_PATH and _is_test_run():
+		return false
+	if not has_save():
+		return false
+	var data: Variant = _read_json(save_path)
+	if not (data is Dictionary):
+		return false
+	(data as Dictionary)["hp"] = GameState.current_hp
+	return _write_json(save_path, data as Dictionary)
+
 func load_game() -> bool:
 	if not FileAccess.file_exists(save_path):
 		return false
